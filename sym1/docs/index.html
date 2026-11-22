@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SYM-1 documentation</title>
+  <meta name="description" content="User guide and hardware reference for the Synertek SYM-1 emulator built on 6502 Bench.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../">&larr; SYM-1</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">.M 8000</p>
+      <h1>SYM-1 documentation</h1>
+      <p class="lead">How to use the emulator, and how the board it models is put together. The numbers in each list match the numbered markers on the screenshot above it.</p>
+    </header>
+
+    <a class="button" href="../app/">Open the emulator</a>
+
+    <nav class="toc" aria-label="Contents" style="margin-top:24px">
+      <b>Contents</b>
+      <ol>
+        <li><a href="#guide">User guide</a>
+          <ol>
+            <li><a href="#start">Quick start</a></li>
+            <li><a href="#page">The page</a></li>
+            <li><a href="#board">The display, the keypad and the buttons</a></li>
+            <li><a href="#terminal">The terminal and programs</a></li>
+            <li><a href="#real">Talking to a real SYM-1</a></li>
+            <li><a href="#cassette">Cassette, jumpers and ROM sockets</a></li>
+            <li><a href="#toolbar">Running and stepping</a></li>
+            <li><a href="#memchips">Memory chips and fault simulation</a></li>
+            <li><a href="#hwpanel">SYM-1 hardware panel</a></li>
+            <li><a href="#bitmap">Memory bitmap</a></li>
+            <li><a href="#tools">The debugging tools</a></li>
+          </ol>
+        </li>
+        <li><a href="#hardware">Hardware reference</a>
+          <ol>
+            <li><a href="#hw-mem">Memory map</a></li>
+            <li><a href="#hw-por">Power-on reset</a></li>
+            <li><a href="#hw-kd">Keypad and display</a></li>
+            <li><a href="#hw-serial">Serial ports</a></li>
+            <li><a href="#hw-tape">Cassette</a></li>
+            <li><a href="#hw-debug">Debug and write protection</a></li>
+            <li><a href="#hw-limits">What is not emulated</a></li>
+            <li><a href="#hw-sources">Sources</a></li>
+          </ol>
+        </li>
+      </ol>
+    </nav>
+
+    <h2 id="guide">User guide</h2>
+    <p>The emulator is <a href="../../6502-bench/">6502 Bench</a> with a SYM-1 built around the CPU. Everything 6502 Bench does still works here; this guide covers what the board adds, and points to the <a href="../../6502-bench/docs/">6502 Bench documentation</a> for the shared debugging tools.</p>
+
+    <h3 id="start">Quick start</h3>
+    <ol>
+      <li>Press <b>Load ROM folder…</b> and choose the folder that holds your SYM-1 ROM images: at least SUPERMON (<code>symon1_1.bin</code>, 4K). The ROMs are not included. SUPERMON 1.1 and the RAE assembler ROMs are recognised by their contents; your browser keeps them for next time.</li>
+      <li>The SYM-1 beeps and waits, as the real one does after RST. Press a key on the keypad (CR is a good one): the display shows <code>SY1.1</code> and SUPERMON takes commands from the keypad.</li>
+      <li>Try <b>MEM 8 0 0 0 CR</b>: the display shows the address and the byte there.</li>
+      <li>Or use the terminal instead: press <b>RST</b>, click the terminal and type <b>Q</b>. SUPERMON measures the baud rate from the Q, answers with its prompt (a full stop) and takes commands from the terminal: type <code>M8000</code> and Enter.</li>
+    </ol>
+
+    <h3 id="page">The page</h3>
+    <figure class="fig wide">
+      <a href="img/overview.png"><img src="img/overview.png" width="900" alt="The whole page with its panels numbered"></a>
+      <figcaption>The whole page, running the sample program. Select the picture to see it full size. In these pictures the memory bitmap's ROM band is covered or out of view, and the disassembly shows the program in RAM: the ROM is Synertek's.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>Toolbar:</b> reset, stepping and speed (<a href="#toolbar">Running and stepping</a>).</li>
+      <li><b>SYM-1:</b> the display, the keypad, the terminal, the cassette, the jumpers and the ROM sockets.</li>
+      <li><b>Memory chips:</b> every memory chip, with live pins and faults.</li>
+      <li><b>Pinout:</b> the 6502's 40 pins.</li>
+      <li><b>Program:</b> assembly or hex to load into memory. The sample program counts on the display.</li>
+      <li><b>I/O registers:</b> the last value written to each address in A000h–AFFFh, and a log of the accesses (the keypad and display ports, A400h–A403h, are left out of the log: SUPERMON uses them thousands of times a second).</li>
+      <li><b>Disassembly</b> and breakpoints.</li>
+      <li><b>Memory:</b> the hex view.</li>
+      <li><b>Memory bitmap</b> (<a href="#bitmap">below</a>).</li>
+      <li><b>Registers</b> and register stops.</li>
+      <li><b>Debug:</b> breakpoints, stops and faults.</li>
+      <li><b>Bus timing:</b> each cycle of the current instruction.</li>
+      <li><b>SYM-1 hardware</b> (<a href="#hwpanel">below</a>).</li>
+    </ol>
+
+    <h3 id="board">The display, the keypad and the buttons</h3>
+    <figure class="fig wide">
+      <a href="img/board.png"><img src="img/board.png" width="720" alt="The LED display counting, the keypad and the buttons under the display, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>The display:</b> six LED digits. SUPERMON lights them one at a time, many times a second; the emulator shows each segment as bright as the share of the time it is lit, so a program that stops scanning the display leaves it dark, as on the board.</li>
+      <li><b>The keypad:</b> the 28 keys as they are laid out on the board. Hold a key with the mouse, or click the keypad and type: 0–9 and A–F, Enter for CR, minus for −, the right arrow for →, Shift for SHIFT, and G, R, M, L and S for GO, REG, MEM, LD 2 and SAV 2. For a key's upper legend, press SHIFT, let it go, then press the key.</li>
+      <li><b>RST:</b> resets the 6502, the three VIAs and the 6532, and clears DEBUG. SUPERMON beeps and waits for a key or for a Q from the terminal.</li>
+      <li><b>DEBUG ON</b> and <b>OFF</b>: with DEBUG on, every instruction run outside SUPERMON ends in an NMI: each GO runs one instruction and SUPERMON shows the next address with code 2 (<a href="#hw-debug">below</a>).</li>
+      <li><b>SHIFT</b> (in the keypad's matrix, like the other keys; SUPERMON remembers it for the next key).</li>
+      <li><b>Load ROM folder…:</b> as in the <a href="#start">quick start</a>. <b>ROM files…</b> beside it takes the files themselves instead (select them all at once); you can also drop them on this panel. A ROM other than SUPERMON and the RAE ROMs goes where its file name says: name it with its address, as in <code>…_C000.BIN</code>.</li>
+      <li><b>Power on / restart:</b> switches the board off and on: RAM and System RAM are cleared.</li>
+      <li><b>RAM:</b> 1K to 4K, in pairs of 2114s. Changing it switches the board off and on.</li>
+      <li><b>Sound:</b> the speaker, which beeps for every key. It starts once you click or type on the page, as browsers ask.</li>
+    </ol>
+
+    <h3 id="terminal">The terminal and programs</h3>
+    <figure class="fig wide">
+      <a href="img/terminal.png"><img src="img/terminal.png" width="720" alt="The terminal with a short SUPERMON session, its settings, the paste box and the program buttons, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>to:</b> what the terminal talks to: the emulated SYM-1, or a real one on a serial port (<a href="#real">below</a>).</li>
+      <li><b>baud:</b> 110 to 4800, the rates SUPERMON knows. SUPERMON measures the rate when you log on, so after changing it press RST and type Q again.</li>
+      <li><b>Capitals:</b> sends letters as capitals, as the terminals of the time did; SUPERMON's commands are capitals.</li>
+      <li><b>Clear</b> empties the screen.</li>
+      <li>What the terminal is connected to, and how many characters are waiting to be sent.</li>
+      <li><b>The terminal:</b> click it and type. Enter sends CR, Backspace BS, Esc ESC, and Ctrl with a letter its control code; you can paste into it too. SUPERMON echoes what you type and prints a space after a command's letter itself, so type <code>M8000</code>, not <code>M 8000</code>. A character is sent when SUPERMON is waiting for one, so pasted text is not lost while it is busy.</li>
+      <li><b>Text to send:</b> monitor commands, or a program as M commands, for example.</li>
+      <li><b>Send</b> sends it, with a CR at the end.</li>
+      <li><b>Load binary file…:</b> puts a file into RAM at the address in the box beside it (hexadecimal). Start it with GO and the address on the keypad, or <code>G</code> and the address in the terminal.</li>
+      <li><b>Listing (.txt):</b> saves a text file with the registers, the display, the ROM sockets, System RAM and a hex dump of RAM.</li>
+    </ol>
+
+    <h3 id="real">Talking to a real SYM-1</h3>
+    <ul class="features">
+      <li><b>The wiring:</b> the SYM-1's RS-232 port is on its terminal connector, T: pin 2 is RS-232 in, pin 3 RS-232 out and pin 1 ground (Reference Manual table 4-2). Wire them to a serial port of your computer: to a USB-to-RS-232 adapter, pin 3 to the adapter's receive line and pin 2 to its transmit line.</li>
+      <li><b>The levels:</b> as delivered (jumper GG to 39), the SYM-1's RS-232 output swings between 0 and +5 V rather than the full RS-232 levels. Most adapters accept that; if yours does not, the manual's note to table 4-3 explains how to strap GG to 40 and give the board a −9 V to −15 V supply.</li>
+      <li><b>Connecting:</b> open the emulator in Chrome or Edge (they can reach serial ports; other browsers cannot), choose <b>a real SYM-1 (serial port)</b>, set the baud rate and press <b>Connect…</b>, then choose the port. The port is opened at the baud rate chosen, with 8 data bits, no parity and 2 stop bits, as SUPERMON sends them. Press RST on your board and type Q: the terminal is now your SYM-1's.</li>
+      <li><b>Untested so far:</b> this has been checked against the emulated board only. Tell me how it goes with yours.</li>
+    </ul>
+
+    <h3 id="cassette">Cassette, jumpers and ROM sockets</h3>
+    <figure class="fig wide">
+      <a href="img/cassette.png"><img src="img/cassette.png" width="720" alt="The cassette deck, the jumpers and the four ROM sockets, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>Load tape…:</b> a recording of a SYM-1 tape, in either of SUPERMON's formats: a WAV file, or any audio file your browser can decode. It goes into the deck ready to play.</li>
+      <li><b>Tape from binary…:</b> makes a tape in SUPERMON's high-speed format from a file, with ID 01, for the address in the box beside <b>Load binary file…</b>. Load it with <code>L2 01</code>.</li>
+      <li><b>Play / Stop:</b> plays the tape into the cassette input. Type <code>L1</code> or <code>L2</code> and the record's ID (in the terminal, <code>L201</code>; on the keypad, LD 2, 0, 1, CR), then Play.</li>
+      <li><b>Record / Stop recording:</b> records the cassette output while you save with <code>S1</code> or <code>S2</code> (for example <code>S201,200,2FF</code>: ID 01, 0200h to 02FFh). Stopping saves it as a WAV file and puts it in the deck, ready to play back.</li>
+      <li>The deck: what is in it, and how far it has played.</li>
+      <li><b>MM:</b> VIA 3 PA0 write protects System RAM (fitted as delivered). SUPERMON unprotects it whenever it writes there.</li>
+      <li><b>W24 X25:</b> VIA 3 PA4 and PA5 switch DEBUG on and off, so programs can (not fitted as delivered).</li>
+      <li><b>JJ KK LL:</b> VIA 3 PA1–PA3 write protect the second, third and fourth 1K of RAM.</li>
+      <li><b>VIA 2 (U28):</b> a 6522 in the socket the board leaves for the user, at A800h.</li>
+      <li><b>ROM sockets:</b> P0–P3 (U20–U23), with the ROM in each and the address it answers at. Click a socket to fit a ROM file of your own (2K or 4K); <b>remove</b> takes it out again.</li>
+    </ol>
+
+    <h3 id="toolbar">Running and stepping</h3>
+    <figure class="fig">
+      <img src="img/toolbar.png" width="720" alt="The toolbar with its controls numbered">
+    </figure>
+    <ol class="keyed">
+      <li><b>Reset CPU:</b> the 6502's RESET line.</li>
+      <li><b>Master reset:</b> also forgets the ROMs (load them again to switch on) and clears memory, breakpoints, stops and faults. It asks for a second click.</li>
+      <li><b>Clock 1 cycle</b> (<kbd>C</kbd>): one clock, which is one bus cycle.</li>
+      <li><b>Step instruction</b> (<kbd>S</kbd>)</li>
+      <li><b>Run / Pause</b> (<kbd>R</kbd>). The keyboard shortcuts work when neither the keypad nor the terminal has the keyboard.</li>
+      <li><b>Speed:</b> <b>Real time (1 MHz)</b> runs at the SYM-1's own speed; the serial port and the cassette need it, since SUPERMON times their bits with its own loops. <b>Full speed</b> runs as fast as your computer allows. The slow clock rates let you watch the pins change.</li>
+      <li><b>Status:</b> what the machine is doing, or what halted it.</li>
+    </ol>
+
+    <h3 id="memchips">Memory chips and fault simulation</h3>
+    <figure class="fig wide">
+      <a href="img/memchips.png"><img src="img/memchips.png" width="900" alt="The memory chip tiles with U13 selected, a fault on its I/O4 pin and the menu of its A1 pin open, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>U12</b>, the first 2114 of the 1K that is always fitted (0000h–03FFh): it holds data bits 0–3, and U13 beside it bits 4–7.</li>
+      <li><b>U14</b> and the pairs after it: the second, third and fourth 1K, shown for the RAM chosen.</li>
+      <li><b>The ROM sockets</b> U20–U23 (P0–P3). A dot lights while a chip is being accessed.</li>
+      <li><b>The selected chip</b> with its pins, which follow the bus on every clock.</li>
+      <li><b>A pin's menu:</b> a pin on a line shared with other chips gets a tick box. Without it, the buttons hold the whole line high or low, and every pin on that line, on every chip, sees the level; with it (<b>Disconnected from the line</b>), the fault is on this chip's pin alone.</li>
+      <li><b>The faults</b> set on this chip. Here U13's I/O4 is disconnected and floats high, so bit 7 of every byte in the first 1K reads 1. That is soon fatal: SUPERMON's zero page and the stack are there.</li>
+      <li><b>Clear this chip's faults</b> and <b>Clear all faults</b>. Faults are also listed in the Debug pane and stay until cleared there, here, or by Master reset.</li>
+    </ol>
+
+    <h3 id="hwpanel">SYM-1 hardware panel</h3>
+    <figure class="fig">
+      <a href="img/hardware.png"><img src="img/hardware.png" width="320" alt="The SYM-1 hardware panel, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>6532 RIOT (U27):</b> its ports and their data direction registers, what the 74145 at U37 is doing (which digit is lit, or the speaker or the cassette output), the keys held down, and the timer.</li>
+      <li><b>Serial:</b> the CRT port's two lines, the terminal's baud rate and queue, and SUPERMON's serial settings in System RAM: SDBYT (its bit time), TOUTFL (which ports are on) and TECHO (echo).</li>
+      <li><b>VIA 1 (U25):</b> its PCR and CA2, which holds the power-on reset (POR'), the tape remote (CB2), and the cassette input and output.</li>
+      <li><b>VIA 3 (U29):</b> port A: whether System RAM is writable, and the DEBUG flip-flop.</li>
+      <li><b>Machine:</b> the RAM, the ROMs fitted, VIA 2, and how many NMIs the trace has made.</li>
+    </ol>
+
+    <h3 id="bitmap">Memory bitmap</h3>
+    <figure class="fig">
+      <a href="img/bitmap.png"><img src="img/bitmap.png" width="380" alt="The memory bitmap with the RAM and System RAM bands, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>The bands:</b> every bit of memory as a pixel, a byte to a row of eight and a 256-byte page to a column: the RAM, the 128 bytes of System RAM, and each ROM that is fitted.</li>
+      <li><b>The legend:</b> the tints show what each part is for: zero page (with SUPERMON's own bytes at 00F8h–00FFh), the stack, and System RAM's scope buffer and SUPERMON's vectors and variables.</li>
+      <li><b>Reading a byte:</b> point at the bitmap to read the byte under the pointer; click to show it in Memory.</li>
+    </ol>
+
+    <h3 id="tools">The debugging tools</h3>
+    <p>The remaining panels are 6502 Bench's own and work the same way here.</p>
+    <ul class="features">
+      <li><a href="../../6502-bench/docs/#pinout">Pinout</a>: as described there, except that the input pins open the fault menu here instead of toggling</li>
+      <li><a href="../../6502-bench/docs/#program">Loading a program</a>: the sample program loads at <code>0200h</code>; start it with GO 2 0 0 CR on the keypad, or <code>G200</code> in the terminal</li>
+      <li><a href="../../6502-bench/docs/#dis">Disassembly and breakpoints</a></li>
+      <li><a href="../../6502-bench/docs/#memory">Memory</a></li>
+      <li><a href="../../6502-bench/docs/#regs">Registers and register stops</a></li>
+      <li><a href="../../6502-bench/docs/#debug">Debug pane</a>: memory, pin and bus stops</li>
+      <li><a href="../../6502-bench/docs/#timing">Bus timing</a></li>
+    </ul>
+
+    <h2 id="hardware">Hardware reference</h2>
+    <p>What the emulator models, and how, from the SYM-1 Reference Manual and Peck's Hardware Theory of Operations.</p>
+
+    <h3 id="hw-mem">Memory map</h3>
+    <table class="spec">
+      <tr><th>Addresses</th><th>What</th></tr>
+      <tr><td>0000h–0FFFh</td><td>RAM: four 1K pairs of 2114s (U12/U13 to U18/U19), decoded by the 74LS138 at U1. 0000h–03FFh is always fitted; SUPERMON uses 00F8h–00FFh and the stack is at 0100h</td></tr>
+      <tr><td>8000h–8FFFh</td><td>SUPERMON, a 4K ROM in P0 (U20)</td></tr>
+      <tr><td>A000h–A3FFh</td><td>VIA 1 (U25), its 16 registers repeated every 16 bytes</td></tr>
+      <tr><td>A400h–A5FFh</td><td>The 6532's I/O and timer (U27), repeated every 32 bytes</td></tr>
+      <tr><td>A600h–A7FFh</td><td>The 6532's 128 bytes of RAM, System RAM, repeated every 128 bytes</td></tr>
+      <tr><td>A800h–ABFFh</td><td>VIA 2 (U28), the user's, if fitted</td></tr>
+      <tr><td>AC00h–AFFFh</td><td>VIA 3 (U29)</td></tr>
+      <tr><td>B000h–F7FFh</td><td>The other ROM sockets P1–P3, each wired to a 2K block by jumpers: as delivered C000h, C800h and D000h; RAE goes at B000h and E000h, BASIC at C000h–DFFFh</td></tr>
+      <tr><td>F800h–FFFFh</td><td>System RAM again (jumper U-22): the 6502's vectors at FFFAh–FFFFh are A67Ah–A67Fh</td></tr>
+    </table>
+    
+    <h3 id="hw-por">Power-on reset</h3>
+    <p>At reset System RAM holds nothing useful, so the vectors at the top of memory cannot be read from it. The RES pulse clears VIA 1, which leaves its CA2 line high; while CA2 is high and the address is outside A000h–A7FFh, the NAND at U8 makes POR' low, which selects the ROM in P0 at every address and switches the upper decoder U11 off. The 6502 therefore reads its reset vector from 8FFCh, in SUPERMON. SUPERMON's first act is to write CCh to VIA 1's PCR (A00Ch), which takes CA2 low and ends POR'; it then copies its defaults into System RAM, vectors included.</p>
+
+    <h3 id="hw-kd">Keypad and display</h3>
+    <ul class="features">
+      <li><b>The display:</b> port A of the 6532 drives the segments of all six digits through the 7416 at U30 (bit 0 segment a to bit 6 segment g, bit 7 the decimal point; a high bit lights its segment). PB0–PB3 go to the 74145 at U37: outputs 0–5 light one digit each, 6 sounds the speaker and 7 is the cassette output; with PB3 high nothing is lit.</li>
+      <li><b>The keypad:</b> a matrix of seven columns (PA0–PA6) by four rows (PA7, PB0, PB1 and PB2). SUPERMON drives the rows low and reads the columns to see whether a key is down, then drives the columns low and reads the rows to tell which (the CONFIG table at 8BC6h). The emulator joins the lines of every key held down; a line is low if a pin drives it low, otherwise the pull-ups hold it high.</li>
+      <li><b>RST, DEBUG ON and DEBUG OFF</b> are not in the matrix: RST pulls RES low, and the debug keys set and clear the DEBUG flip-flop.</li>
+    </ul>
+
+    <h3 id="hw-serial">Serial ports</h3>
+    <p>The 6532's PB4 and PB7 are the CRT port (RS-232, through the 7416 at U38 to connector T), PB5 and PB6 the 20 mA TTY loop. SUPERMON sends and receives a bit at a time, timing each bit with a delay loop set by SDBYT (A651h). At the 6532's pins the lines are the RS-232 lines inverted: they idle low, the start bit is high, the data bits are inverted and the stop bits are low. After RST SUPERMON waits for a key or a start bit; for a start bit it measures the next character (a Q) to set SDBYT to the nearest of 110, 300, 600, 1200, 2400 and 4800 baud. It sends 8 data bits and two stop bits. The emulator's terminal decodes PB4 at the chosen baud rate, sampling the middle of each bit, and drives PB7.</p>
+
+    <h3 id="hw-tape">Cassette</h3>
+    <p>The tape input goes through the comparator at U26 to VIA 1 PB6, and the remote control is VIA 1's CB2; the output is output 7 of U37. SUPERMON has two formats (Reference Manual appendix C). In the high-speed format (S2, L2), 185 bytes a second, each byte is a start bit and eight data bits, a 1 a cycle of 1400 Hz and a 0 half a cycle of 700 Hz; a record is a leader of SYN characters (16h), "*", the ID, the start address and the end address plus one, the data, "/", a checksum and two EOTs. The KIM format (S1, L1) is the KIM-1's, about 8 bytes a second. Checked: S1 and L1, S2 and L2, the same through a WAV file, and L2 loading a tape made by Tape from binary.</p>
+
+    <h3 id="hw-debug">Debug and write protection</h3>
+    <ul class="features">
+      <li><b>DEBUG:</b> the flip-flop at U8. While it is set, U7 pulls NMI low on every opcode fetch (SYNC high) from outside the ROM in P0; the 6502 finishes the instruction and takes the NMI, and SUPERMON shows the address of the next one. With a non-zero trace velocity (TV, A656h) it shows the address and the accumulator and carries on: the trace.</li>
+      <li><b>Write protection:</b> VIA 3 PA0 high allows writes to System RAM (jumper MM), and PA1–PA3 to the second, third and fourth 1K of RAM (jumpers JJ, KK and LL). Its PA4 and PA5 set and clear DEBUG when jumpers W24 and X25 are in. As VIA 3's port starts as inputs, pulled up, everything is writable and DEBUG is untouched until a program says otherwise.</li>
+    </ul>
+
+    <h3 id="hw-limits">What is not emulated</h3>
+    <ul class="features">
+      <li>The TTY (20 mA) port: SUPERMON sends to it as well, but nothing listens.</li>
+      <li>The oscilloscope display output (VIA 3 CA2 and CB2).</li>
+      <li>The expansion connector and anything on it.</li>
+      <li>Synertek's BASIC: its ROMs are not in the bitsavers archive; a copy of yours can be fitted at C000h and D000h.</li>
+    </ul>
+
+    <h3 id="hw-sources">Sources</h3>
+    <ul class="features">
+      <li>Synertek Systems, <i>SYM-1 Reference Manual</i>, fifth printing, January 1981 (and the August 1978 <i>SYM Reference Manual</i>): the memory map, the jumpers, the connectors, the tape formats and the SUPERMON listing.</li>
+      <li>Robert A. Peck, <i>SYM-1 Single Board Computer Hardware Theory of Operations Manual</i>, 1979: the power-on reset, the address decoding and the chip by chip description.</li>
+      <li>SYM-PHYSIS, the SYM-1 users' group newsletter (1980–1984).</li>
+    </ul>
+
+    <footer><a href="../">&larr; Back to SYM-1</a> · <a href="../../emulators/">Emulators</a> · <a href="../../">All projects</a></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SYM-1</title>
+  <meta name="description" content="A Synertek SYM-1 single board computer emulator built on 6502 Bench from the SYM-1 Reference Manual and Peck's Hardware Theory of Operations: the LED display and keypad, the serial terminal (which can also talk to a real SYM-1), cassette and the debug trace. Runs in your browser with your own ROMs.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../emulators/">&larr; Emulators</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">.SY1.1</p>
+      <h1>SYM-1</h1>
+      <p class="lead">An emulator of the Synertek Systems SYM-1, the 6502 single board computer of 1978, made with <a href="../6502-bench/">6502 Bench</a>. It follows the SYM-1 Reference Manual (1981) and Robert A. Peck's <i>SYM-1 Hardware Theory of Operations</i> (1979): the keypad, the display and the serial port are run by SUPERMON itself, bit by bit, through the same 6532 and 6522 chips as on the board. It runs the real SUPERMON ROM, and its terminal can also talk to a real SYM-1 on a serial port.</p>
+    </header>
+
+    <a class="button" href="app/">Open the emulator</a>
+    <a class="button secondary" href="docs/">Documentation</a>
+
+    <h2>Features</h2>
+    <ul class="features">
+      <li><b>The board:</b> 1K to 4K of 2114 RAM, four ROM sockets (SUPERMON in P0 at 8000h), VIA 1 and VIA 3, an optional VIA 2, and the 6532 RIOT with its 128 bytes of System RAM, echoed at the top of memory for the 6502's vectors</li>
+      <li><b>Power-on reset:</b> as on the board, the ROM in P0 answers everywhere until SUPERMON writes VIA 1's control register</li>
+      <li><b>Display and keypad:</b> the six LED digits, multiplexed by the 74145 at U37 and drawn from how long each segment is lit, and the 28-key keypad laid out as on the board, with RST, DEBUG ON and DEBUG OFF; the speaker beeps with every key</li>
+      <li><b>Terminal:</b> the RS-232 port at 110 to 4800 baud, sent and received a bit at a time by SUPERMON; log on with Q, as on the real board. Paste text to send monitor commands</li>
+      <li><b>A real SYM-1:</b> the same terminal can talk to your own board through a serial port of your computer (Chrome or Edge)</li>
+      <li><b>Cassette:</b> play recordings of SYM-1 tapes, make a high-speed tape from a binary file, and record S1 or S2 as a WAV file; both of SUPERMON's formats work</li>
+      <li><b>Debug:</b> DEBUG ON stops every instruction outside SUPERMON with an NMI, so GO single-steps and SUPERMON's trace runs</li>
+      <li><b>Jumpers:</b> write protection of System RAM and the upper RAM, and the jumpers that let programs switch debug on and off</li>
+      <li><b>Memory chips and faults:</b> the 2114s and the ROM sockets with their pins live; click a pin to disconnect it or hold it high or low</li>
+      <li><b>Debugging:</b> 6502 Bench's tools, including the pinout, bus timing, disassembler, breakpoints and stepping, plus a panel with the 6532's ports and timer, the serial lines, the power-on reset latch and the debug flip-flop, and a memory bitmap of RAM, System RAM and the ROMs</li>
+    </ul>
+
+    <h2>Source</h2>
+    <a class="button secondary" href="https://github.com/fdimer/6502-bench/tree/sym1">View on GitHub (sym1 branch)</a>
+
+    <h2>Licence</h2>
+    <p>The emulator is free for anyone to use non-commercially under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial License 1.0.0</a>. The SYM-1 ROMs are not part of this project.</p>
+
+    <footer><a href="../emulators/">&larr; Back to emulators</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>
