@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acorn Atom</title>
+  <meta name="description" content="An Acorn Atom emulator built on 6502 Bench from the Atom's circuit diagram, Technical Manual and Atomic Theory and Practice: the 8255, the keyboard matrix, the MC6847's text and graphics modes, the colour board, the cassette and the Program Power Toolbox. Runs in your browser with your own ROMs.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../emulators/">&larr; Emulators</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">ACORN ATOM</p>
+      <h1>Acorn Atom</h1>
+      <p class="lead">An emulator of the Acorn Atom, Acorn's 6502 home computer of 1980 and the BBC Micro's predecessor, made with <a href="../6502-bench/">6502 Bench</a>. It follows the Atom's circuit diagram (issue 3, January 1981), the Atom Technical Manual and <i>Atomic Theory and Practice</i>: the keyboard, the screen and the cassette are run by the Atom's own operating system through the same 8255 and MC6847 as on the board. It is set up like a fully expanded Atom with the colour board, the VIA and the Program Power Toolbox, and runs the real ROMs.</p>
+    </header>
+
+    <a class="button" href="app/">Open the emulator</a>
+    <a class="button secondary" href="docs/">Documentation</a>
+
+    <h2>Features</h2>
+    <ul class="features">
+      <li><b>The board:</b> block zero, up to 5K of lower text space and 1K to 6K of video RAM, all in 2114 pairs; the 8K ROM with BASIC and the operating system, the floating-point ROM and the utility socket; the optional VIA</li>
+      <li><b>The 8255:</b> the keyboard rows and columns, the 6847's mode, the tape, the loudspeaker, REPT and the field sync, all through its three ports, as the operating system uses them</li>
+      <li><b>Keyboard:</b> the Atom's 10-row matrix, from the circuit diagram and checked key by key through the real operating system; type on your PC keyboard (it adds or takes away the Atom's SHIFT as needed), click the Atom's own keys, or paste a listing and have it typed at the Atom's pace</li>
+      <li><b>The 6847:</b> the 32 × 16 text screen with inverse characters and block graphics, and all eight graphics modes up to 256 × 192 (CLEAR 1–4 and the colour modes 1a–4a)</li>
+      <li><b>Colour board:</b> its colours, as on an RGB monitor or a colour TV, and its 50 Hz converter; or the plain Atom's black and white at 60 Hz</li>
+      <li><b>Cassette:</b> SAVE records a WAV file and LOAD plays one back, through the Atom's own tape circuit (the 2.4 kHz from the 4 MHz crystal, gated by the 8255)</li>
+      <li><b>Memory chips and faults:</b> every 2114 fitted and the ROMs, with their pins live; click a pin to disconnect it or hold it high or low, and watch the result on the screen</li>
+      <li><b>Debugging:</b> 6502 Bench's tools, including the pinout, bus timing, disassembler, breakpoints and stepping, plus a panel with the 8255's ports bit by bit, the 6847's mode and the VIA, and a memory bitmap of the RAM and the ROMs</li>
+    </ul>
+
+    <h2>Source</h2>
+    <a class="button secondary" href="https://github.com/fdimer/6502-bench/tree/atom">View on GitHub (atom branch)</a>
+
+    <h2>Licence</h2>
+    <p>The emulator is free for anyone to use non-commercially under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial License 1.0.0</a>. The Atom's ROMs are not part of this project.</p>
+
+    <footer><a href="../emulators/">&larr; Back to emulators</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>

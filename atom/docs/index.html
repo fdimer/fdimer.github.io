@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acorn Atom documentation</title>
+  <meta name="description" content="User guide and hardware reference for the Acorn Atom emulator built on 6502 Bench.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../">&larr; Acorn Atom</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">&gt;LIST</p>
+      <h1>Acorn Atom documentation</h1>
+      <p class="lead">How to use the emulator, and how the machine it models is put together. The numbers in each list match the numbered markers on the screenshot above it.</p>
+    </header>
+
+    <a class="button" href="../app/">Open the emulator</a>
+
+    <nav class="toc" aria-label="Contents" style="margin-top:24px">
+      <b>Contents</b>
+      <ol>
+        <li><a href="#guide">User guide</a>
+          <ol>
+            <li><a href="#start">Quick start</a></li>
+            <li><a href="#page">The page</a></li>
+            <li><a href="#screen">The screen</a></li>
+            <li><a href="#keyboard">The keyboard and the buttons</a></li>
+            <li><a href="#controls">What is fitted, programs, cassette and ROMs</a></li>
+            <li><a href="#toolbar">Running and stepping</a></li>
+            <li><a href="#memchips">Memory chips and fault simulation</a></li>
+            <li><a href="#hwpanel">Atom hardware panel</a></li>
+            <li><a href="#bitmap">Memory bitmap</a></li>
+            <li><a href="#tools">The debugging tools</a></li>
+          </ol>
+        </li>
+        <li><a href="#hardware">Hardware reference</a>
+          <ol>
+            <li><a href="#hw-mem">Memory map</a></li>
+            <li><a href="#hw-ppi">The 8255</a></li>
+            <li><a href="#hw-kb">Keyboard</a></li>
+            <li><a href="#hw-vdg">The 6847 and the colour board</a></li>
+            <li><a href="#hw-tape">Cassette and sound</a></li>
+            <li><a href="#hw-limits">What is not emulated</a></li>
+            <li><a href="#hw-sources">Sources</a></li>
+          </ol>
+        </li>
+      </ol>
+    </nav>
+
+    <h2 id="guide">User guide</h2>
+    <p>The emulator is <a href="../../6502-bench/">6502 Bench</a> with an Atom built around the CPU. Everything 6502 Bench does still works here; this guide covers what the Atom adds, and points to the <a href="../../6502-bench/docs/">6502 Bench documentation</a> for the shared debugging tools.</p>
+
+    <h3 id="start">Quick start</h3>
+    <ol>
+      <li>Press <b>Load ROM folder…</b> and choose the folder that holds your Atom ROM images: at least <code>abasic.ic20</code> (8K: BASIC and the operating system). The ROMs are not included. <code>abasic.ic20</code>, <code>afloat.ic21</code> and the Program Power Toolbox are recognised by their contents; your browser keeps them for next time.</li>
+      <li>The Atom starts: the screen shows <code>ACORN ATOM</code> and the <code>&gt;</code> prompt.</li>
+      <li>Click the screen and type, for example <code>PRINT 2+3*4</code> and Enter. Atom BASIC prints <code>14</code>. (It does not start a new line after PRINT unless you end it with <code>'</code>.)</li>
+      <li>For a longer program, paste it into the box under the keyboard and press <b>Type it</b>. Atom BASIC programs end with <code>END</code>.</li>
+    </ol>
+
+    <h3 id="page">The page</h3>
+    <figure class="fig wide">
+      <a href="img/overview.png"><img src="img/overview.png" width="900" alt="The whole page with its panels numbered"></a>
+      <figcaption>The whole page, with the sample program running and stopped in it. Select the picture to see it full size. The memory bitmap's ROM bands are covered and the disassembly shows the program in RAM: the ROMs are Acorn's.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>Toolbar:</b> reset, stepping and speed (<a href="#toolbar">Running and stepping</a>).</li>
+      <li><b>Acorn Atom:</b> the screen, the keyboard, what is fitted, programs, the cassette and the ROMs.</li>
+      <li><b>Memory chips:</b> every memory chip fitted, with live pins and faults.</li>
+      <li><b>Pinout:</b> the 6502's 40 pins.</li>
+      <li><b>Program:</b> assembly or hex to load into memory. The sample program makes the text screen shimmer: load it, then type <code>LINK #3A00</code> at the <code>&gt;</code> prompt; BREAK stops it.</li>
+      <li><b>I/O registers:</b> the last value written to each address in B000h–BBFFh, and a log of the accesses (the 8255's three ports are left out of the log: the operating system reads them thousands of times a second).</li>
+      <li><b>Disassembly</b> and breakpoints.</li>
+      <li><b>Memory:</b> the hex view.</li>
+      <li><b>Memory bitmap</b> (<a href="#bitmap">below</a>).</li>
+      <li><b>Registers</b> and register stops.</li>
+      <li><b>Debug:</b> breakpoints, stops and faults.</li>
+      <li><b>Bus timing:</b> each cycle of the current instruction.</li>
+      <li><b>Atom hardware</b> (<a href="#hwpanel">below</a>).</li>
+    </ol>
+
+    <h3 id="screen">The screen</h3>
+    <figure class="fig wide">
+      <a href="img/screen.png"><img src="img/screen.png" width="900" alt="The Atom's screen in its 256 x 192 mode, showing a pattern of lines drawn by a BASIC program, numbered"></a>
+      <figcaption>A BASIC program drawing in CLEAR 4, the 256 × 192 mode: <code>10 CLEAR 4</code>, <code>20 FOR I=0 TO 255 STEP 8</code>, <code>30 J=255-I;K=I*3/4;L=191-K</code>, <code>40 MOVE I,0;DRAW J,191</code>, <code>50 MOVE 0,K;DRAW 255,L</code>, <code>60 NEXT I</code>, <code>70 END</code>.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>The screen:</b> the 6847's 256 × 192 picture inside its border (black in the text mode, green or buff in the graphics modes). Click it to type on it. It is redrawn once a frame, at the end of the 192 active lines.</li>
+      <li>The RAM fitted and the screen mode the 6847 is in, by its own name (RG6 is the Atom's CLEAR 4).</li>
+    </ol>
+
+    <h3 id="keyboard">The keyboard and the buttons</h3>
+    <figure class="fig wide">
+      <a href="img/keyboard.png"><img src="img/keyboard.png" width="900" alt="The buttons above the Atom's keyboard, the keyboard itself and the box for text to type, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>Load ROM folder…:</b> as in the <a href="#start">quick start</a>. <b>ROM files…</b> beside it takes the files themselves instead (select them all at once); you can also drop them on this panel. A 4K image that is not recognised goes by its name: <code>kernel</code> or <code>F000</code> for the operating system, <code>basic</code> or <code>C000</code> for BASIC, <code>float</code> or <code>D000</code>, <code>util</code> or <code>A000</code>.</li>
+      <li><b>Power on / restart:</b> switches the Atom off and on: RAM is cleared.</li>
+      <li><b>BREAK</b>, the same as the red key: resets the 6502, the 8255 and the VIA. The program stays in memory; <code>OLD</code> brings a BASIC program back.</li>
+      <li><b>Sound:</b> the loudspeaker. It starts once you click or type on the page, as browsers ask.</li>
+      <li><b>SHIFT</b>, like <b>CTRL</b> and <b>REPT</b>: click it and it stays down for the next key you click.</li>
+      <li><b>REPT</b>, on port C of the 8255: hold it with a key to repeat that key.</li>
+      <li><b>BREAK.</b></li>
+      <li><b>The cursor keys:</b> ↔ moves the cursor right and ↕ up; with SHIFT, left and down. <b>COPY</b> copies the character under the cursor, as on the Atom.</li>
+      <li><b>Text to type:</b> a BASIC listing, commands…</li>
+      <li><b>Type it</b> types the text on the Atom's keyboard, a key at a time: each key is held for 80 ms and released for 120 ms of the Atom's own time, with half a second after RETURN, so the operating system catches every one.</li>
+    </ol>
+    <p>On your own keyboard, click the screen first. Letters, digits and punctuation become the Atom's own keys, and the emulator adds or takes away the Atom's SHIFT as needed, so <code>"</code> is SHIFT 2 as on the Atom whatever your keyboard's layout. Enter is RETURN, Backspace DEL, Esc ESC, Tab COPY, Caps Lock LOCK, Ctrl CTRL, the arrows the cursor keys, Alt REPT and F12 BREAK. A key is held for at least 60 ms of the Atom's time however quickly you tap it, and keys typed faster than the Atom can take them are held back rather than lost.</p>
+
+    <h3 id="controls">What is fitted, programs, cassette and ROMs</h3>
+    <figure class="fig wide">
+      <a href="img/controls.png"><img src="img/controls.png" width="900" alt="The RAM, VIA and colour board settings, the program and cassette buttons and the ROM sockets, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>lower text:</b> the RAM at 2800h, none to 5K (IC10–IC19), where BASIC programs go. Changing it switches the Atom off and on.</li>
+      <li><b>video:</b> the RAM at 8000h: 1K, 2K, 3K or 6K. The text screen and CLEAR 0 need 1K (512 bytes), CLEAR 4 and colour mode 4a need 6K.</li>
+      <li><b>VIA:</b> the 6522 at B800h, the printer port. Leave it fitted: without it the operating system's printer check reads an empty bus here and waits for a printer for ever (<a href="#hw-limits">below</a>).</li>
+      <li><b>colour board:</b> the colours, and its 50 Hz converter. Without it the Atom is black and white and runs at 60 Hz.</li>
+      <li><b>picture:</b> the colour board's RGB output, as on a Microvitec Cub, or its PAL output on a colour TV.</li>
+      <li><b>Load binary file…:</b> puts a file into RAM at the address in the box beside it (hexadecimal). Start machine code with <code>LINK #</code> and its address.</li>
+      <li><b>Listing (.txt):</b> saves a text file with the registers, the screen mode, the ROMs, the text screen and a hex dump of RAM.</li>
+      <li><b>Screen picture:</b> saves the screen as a PNG.</li>
+      <li><b>Load tape…:</b> a recording of an Atom tape: a WAV file, or any audio file your browser can decode. It goes into the deck ready to play.</li>
+      <li><b>Play / Stop:</b> type <code>LOAD "NAME"</code> (or <code>*LOAD</code>, or <code>*RUN</code>), press a key when <code>PLAY TAPE</code> appears, then press Play.</li>
+      <li><b>Record / Stop recording:</b> records the cassette output while you type <code>SAVE "NAME"</code> and press a key at <code>RECORD TAPE</code>. Stop when the <code>&gt;</code> prompt comes back: the recording is saved as a WAV file and put in the deck.</li>
+      <li><b>The ROM sockets:</b> IC20 (BASIC at C000h and the operating system at F000h, 8K), IC21 (floating point and COLOUR, D000h) and IC24 (the utility socket, A000h: the Toolbox here). Click one to fit a ROM file of your own; <b>remove</b> takes it out again. The disc ROM at E000h is recognised but not fitted: it belongs on the disc pack's controller card.</li>
+    </ol>
+
+    <h3 id="toolbar">Running and stepping</h3>
+    <figure class="fig">
+      <img src="img/toolbar.png" width="720" alt="The toolbar with its controls numbered">
+    </figure>
+    <ol class="keyed">
+      <li><b>Reset CPU:</b> the 6502's RESET line alone (BREAK resets the 8255 and the VIA too).</li>
+      <li><b>Master reset:</b> also forgets the ROMs (load them again to switch on) and clears memory, breakpoints, stops and faults. It asks for a second click.</li>
+      <li><b>Clock 1 cycle</b> (<kbd>C</kbd>): one clock, which is one bus cycle.</li>
+      <li><b>Step instruction</b> (<kbd>S</kbd>)</li>
+      <li><b>Run / Pause</b> (<kbd>R</kbd>). These keyboard shortcuts work when the screen does not have the keyboard.</li>
+      <li><b>Speed:</b> <b>Real time (1 MHz)</b> runs at the Atom's own speed; the cassette and typed text are timed in the Atom's own cycles, so they also work at other speeds, only slower or faster. <b>Full speed</b> runs as fast as your computer allows.</li>
+      <li><b>Status:</b> what the machine is doing, or what halted it.</li>
+    </ol>
+
+    <h3 id="memchips">Memory chips and fault simulation</h3>
+    <figure class="fig wide">
+      <a href="img/memchips.png"><img src="img/memchips.png" width="900" alt="The memory chip tiles with IC43 selected, a fault on its I/O4 pin and the menu of its A1 pin open, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>Block zero</b>, IC51 and IC52 (0000h–03FFh): the operating system's zero page, the stack and its vectors.</li>
+      <li><b>The lower text space</b>, IC10 and IC11 at 2800h up to IC18 and IC19 at 3800h, as many pairs as are fitted.</li>
+      <li><b>The video RAM</b>, IC42 and IC43 at 8000h, then IC40/41 down to IC32/33. In each pair the even-numbered chip holds bits 0–3 and the odd one bits 4–7.</li>
+      <li><b>The ROMs</b> IC20, IC21 and IC24. A dot lights while a chip is being accessed.</li>
+      <li><b>The selected chip</b> with its pins, which follow the bus on every clock.</li>
+      <li><b>A pin's menu:</b> a pin on a line shared with other chips gets a tick box. Without it, the buttons hold the whole line high or low, and every pin on that line, on every chip, sees the level; with it (<b>Disconnected from the line</b>), the fault is on this chip's pin alone.</li>
+      <li><b>The faults</b> set on this chip. Here IC43's I/O4 is disconnected and floats high: bit 7 of every byte in the first 1K of video RAM reads 1.</li>
+      <li><b>Clear this chip's faults</b> and <b>Clear all faults</b>. Faults are also listed in the Debug pane and stay until cleared there, here, or by Master reset.</li>
+    </ol>
+    <figure class="fig">
+      <a href="img/fault.png"><img src="img/fault.png" width="600" alt="The Atom's text screen with every character shown inverted, dark on green, because bit 7 of the video RAM is stuck high"></a>
+      <figcaption>The same fault on the screen: the 6847 reads the video RAM through the same chips, and bit 7 is wired to its INV pin, so every character on the text screen is shown inverted.</figcaption>
+    </figure>
+
+    <h3 id="hwpanel">Atom hardware panel</h3>
+    <figure class="fig">
+      <a href="img/hardware.png"><img src="img/hardware.png" width="320" alt="The Atom hardware panel, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>8255 (IC25):</b> its three ports bit by bit: the keyboard row and the 6847's mode on port A, the keyboard columns with CTRL and SHIFT on port B, and on port C the tape output, the 2.4 kHz gate, the loudspeaker, CSS, the 2.4 kHz tone, the cassette input, REPT and FS; the keys down; the control word and the cassette output.</li>
+      <li><b>6847 (IC31):</b> the screen mode by its own name and the Atom's (CLEAR 0–4, 1a–4a), the colour set, the frame rate and the number of frames.</li>
+      <li><b>VIA (IC1):</b> its ports, control and interrupt registers and timer 1.</li>
+      <li><b>Machine:</b> the RAM fitted, the ROMs and the colour board.</li>
+    </ol>
+
+    <h3 id="bitmap">Memory bitmap</h3>
+    <figure class="fig">
+      <a href="img/bitmap.png"><img src="img/bitmap.png" width="380" alt="The memory bitmap with block zero, the lower text space and the video RAM, the ROM bands covered, numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>The bands:</b> every bit of memory as a pixel, a byte to a row of eight and a 256-byte page to a column: block zero, the lower text space, the video RAM, and each ROM that is fitted (covered here).</li>
+      <li><b>The legend:</b> the tints show what each part is for: zero page, the stack, the operating system's vectors and workspace (0200h–03FFh), the BASIC program (from 2900h), the text screen (8000h–81FFh) and the rest of the graphics memory.</li>
+      <li><b>Reading a byte:</b> point at the bitmap to read the byte under the pointer; click to show it in Memory.</li>
+    </ol>
+
+    <h3 id="tools">The debugging tools</h3>
+    <p>The remaining panels are 6502 Bench's own and work the same way here.</p>
+    <ul class="features">
+      <li><a href="../../6502-bench/docs/#pinout">Pinout</a>: as described there, except that the input pins open the fault menu here instead of toggling</li>
+      <li><a href="../../6502-bench/docs/#program">Loading a program</a>: the sample program loads at <code>3A00h</code>, clear of a short BASIC program; start it with <code>LINK #3A00</code></li>
+      <li><a href="../../6502-bench/docs/#dis">Disassembly and breakpoints</a></li>
+      <li><a href="../../6502-bench/docs/#memory">Memory</a></li>
+      <li><a href="../../6502-bench/docs/#regs">Registers and register stops</a></li>
+      <li><a href="../../6502-bench/docs/#debug">Debug pane</a>: memory, pin and bus stops</li>
+      <li><a href="../../6502-bench/docs/#timing">Bus timing</a></li>
+    </ul>
+
+    <h2 id="hardware">Hardware reference</h2>
+    <p>What the emulator models, and how, from the Atom's circuit diagram, its Technical Manual, <i>Atomic Theory and Practice</i>, the Colour Board manual and the MC6847 data sheet.</p>
+
+    <h3 id="hw-mem">Memory map</h3>
+    <table class="spec">
+      <tr><th>Addresses</th><th>What</th></tr>
+      <tr><td>0000h–03FFh</td><td>Block zero: 2114s IC51 and IC52, always fitted. Zero page, the stack at 0100h, the operating system's vectors from 0200h</td></tr>
+      <tr><td>0400h–27FFh</td><td>Off the board (the Eurocard expansion): nothing here</td></tr>
+      <tr><td>2800h–3BFFh</td><td>The lower text space: up to five 2114 pairs, IC10/IC11 to IC18/IC19, enabled by IC6. BASIC programs start at 2900h</td></tr>
+      <tr><td>3C00h–7FFFh</td><td>Off the board: nothing here</td></tr>
+      <tr><td>8000h–97FFh</td><td>The video RAM: IC42/IC43 at 8000h (always fitted), then IC40/41, IC38/39, IC36/37, IC34/35 and IC32/33, fitted as 1K, 2K, 3K or 6K</td></tr>
+      <tr><td>A000h–AFFFh</td><td>IC24, the utility socket (the Programmer's Toolbox here; start it with <code>LINK #AF00</code>)</td></tr>
+      <tr><td>B000h–B3FFh</td><td>The 8255 (IC25), its four registers repeated through the block</td></tr>
+      <tr><td>B400h–B7FFh</td><td>The extension connector PL8 (nothing on it here)</td></tr>
+      <tr><td>B800h–BBFFh</td><td>The VIA (IC1), repeated every 16 bytes</td></tr>
+      <tr><td>C000h–CFFFh</td><td>Atom BASIC: the first half of IC20, an 8K ROM</td></tr>
+      <tr><td>D000h–DFFFh</td><td>IC21: floating point and COLOUR</td></tr>
+      <tr><td>E000h–EFFFh</td><td>Off the board: the disc operating system, on the disc pack's card</td></tr>
+      <tr><td>F000h–FFFFh</td><td>The operating system: the second half of IC20</td></tr>
+    </table>
+    <p>A read from an address where nothing is fitted returns the last value on the data bus.</p>
+
+    <h3 id="hw-ppi">The 8255</h3>
+    <p>The operating system sets the 8255 to mode 0 with port A an output, port B an input, and port C's low half an output and its high half an input (<i>Atomic Theory and Practice</i> 25.5).</p>
+    <table class="spec">
+      <tr><th>Port</th><th>Bits</th></tr>
+      <tr><td>A, B000h (out)</td><td>0–3 the keyboard row (to the 7445 at IC26); 4 the 6847's A/G, 5–7 GM0–GM2 (from the circuit diagram)</td></tr>
+      <tr><td>B, B001h (in)</td><td>0–5 the keyboard columns; 6 CTRL and 7 SHIFT, low when pressed</td></tr>
+      <tr><td>C, B002h (out)</td><td>0 the tape output; 1 enable 2.4 kHz to the cassette; 2 the loudspeaker; 3 the 6847's CSS (the colour set)</td></tr>
+      <tr><td>C, B002h (in)</td><td>4 the 2.4 kHz tone; 5 the cassette input; 6 REPT, low when pressed; 7 the 6847's FS, low during flyback</td></tr>
+    </table>
+
+    <h3 id="hw-kb">Keyboard</h3>
+    <p>The 7445 at IC26 pulls one of ten rows low (PA0–PA3 = 0–9); the six columns are read on PB0–PB5 with pull-up resistors. SHIFT, CTRL and REPT have lines of their own, and BREAK pulls the reset line low. The matrix as read from the circuit diagram, checked by typing every key through the operating system:</p>
+    <table class="spec mono">
+      <tr><th>Row</th><th>PB0</th><th>PB1</th><th>PB2</th><th>PB3</th><th>PB4</th><th>PB5</th></tr>
+      <tr><td>0</td><td></td><td>3</td><td>−</td><td>G</td><td>Q</td><td>ESC</td></tr>
+      <tr><td>1</td><td></td><td>2</td><td>,</td><td>F</td><td>P</td><td>Z</td></tr>
+      <tr><td>2</td><td>↕</td><td>1</td><td>;</td><td>E</td><td>O</td><td>Y</td></tr>
+      <tr><td>3</td><td>↔</td><td>0</td><td>:</td><td>D</td><td>N</td><td>X</td></tr>
+      <tr><td>4</td><td>LOCK</td><td>DEL</td><td>9</td><td>C</td><td>M</td><td>W</td></tr>
+      <tr><td>5</td><td>↑</td><td>COPY</td><td>8</td><td>B</td><td>L</td><td>V</td></tr>
+      <tr><td>6</td><td>]</td><td>RETURN</td><td>7</td><td>A</td><td>K</td><td>U</td></tr>
+      <tr><td>7</td><td>\</td><td></td><td>6</td><td>@</td><td>J</td><td>T</td></tr>
+      <tr><td>8</td><td>[</td><td></td><td>5</td><td>/</td><td>I</td><td>S</td></tr>
+      <tr><td>9</td><td>SPACE</td><td></td><td>4</td><td>.</td><td>H</td><td>R</td></tr>
+    </table>
+
+    <h3 id="hw-vdg">The 6847 and the colour board</h3>
+    <ul class="features">
+      <li><b>Text:</b> with A/G low the 6847 shows 32 × 16 characters from the first 512 bytes of video RAM, each 8 × 12 dots. The video RAM's bit 6 is wired to its A/S and INT/EXT pins, so a byte with bit 6 set is a semigraphics-4 block (bits 0–3 the four quarters, bits 4–6 the colour); bit 7 is wired to INV, so it shows the character inverted. CSS chooses green or orange text.</li>
+      <li><b>Graphics:</b> with A/G high, GM0–GM2 choose one of eight modes: 64 × 64 in four colours (CLEAR 1a), 128 × 64 in two (CLEAR 1), 128 × 64 in four (2a), 128 × 96 in two (2), 128 × 96 in four (3a), 128 × 192 in two (3), 128 × 192 in four (4a) and 256 × 192 in two (4), using 1K to 6K. CSS chooses the colour set: green, yellow, blue and red, or buff, cyan, magenta and orange.</li>
+      <li><b>Frame:</b> 262 lines of 63.6 µs (60 Hz). FS falls at the end of the 192 active lines and rises at the end of vertical retrace, 32 lines later; a program can write to the screen while it is low without disturbing the picture (the sample program waits for it).</li>
+      <li><b>The character generator:</b> the 6847's own is in the chip. The data sheet lists its 64 characters but does not draw their dots, so the emulator draws them in a 5 × 7 matrix of its own: a few may differ slightly from the real chip's.</li>
+      <li><b>The colour board</b> takes the 6847's colour signals and makes RGB (buff comes out white and orange red) and PAL. Its 50 Hz converter adds 25 lines at each end of the frame and stops the 6847's clock while it does: a 312-line frame of 64 µs, 50 a second, so FS comes 50 times a second too.</li>
+    </ul>
+
+    <h3 id="hw-tape">Cassette and sound</h3>
+    <p>The 2.4 kHz comes from the 4 MHz crystal through IC47 (counting 3 to 15, dividing by 13) and IC44 (dividing by 128): a cycle every 416 µs. The cassette output is made by IC48: high while PC0 is low; with PC0 high, the 2.4 kHz while PC1 is high and low while it is low. The operating system makes the Atom's tape format with it (<i>Atomic Theory and Practice</i> 19.3): a 0 is four cycles of 1.2 kHz and a 1 eight cycles of 2.4 kHz, 3.33 ms a bit, 300 bits a second, each byte with a start and a stop bit. The input goes through the LM358 at IC46 to PC5. The loudspeaker is on PC2. Checked: SAVE, a WAV file of the recording, and LOAD from it.</p>
+
+    <h3 id="hw-limits">What is not emulated</h3>
+    <ul class="features">
+      <li>An Atom without its VIA: the operating system's printer routine reads the VIA's control register at B80Ch. With nothing there, the 6502 reads the last value on the bus, which says a printer is enabled, and waits for it for ever. A real Atom without the VIA may read something else there; until that is known, leave the VIA fitted.</li>
+      <li>The disc pack and its controller card, and so the disc operating system at E000h.</li>
+      <li>The BBC BASIC conversion card, the Econet card and the printer itself.</li>
+      <li>The 6847's real character dots (above).</li>
+    </ul>
+
+    <h3 id="hw-sources">Sources</h3>
+    <ul class="features">
+      <li>Acorn Computers, circuit diagram 202,000 issue 3 (14 January 1981): the memory decoding, the 8255's wiring to the keyboard and the 6847, the cassette circuit.</li>
+      <li>Acorn Computers, <i>Atom Technical Manual</i>, issue 2 (October 1980): the memory map, the components, the connectors.</li>
+      <li>David Johnson-Davies, <i>Atomic Theory and Practice</i> (Acorn, 1980): the 8255's ports, the graphics modes, the cassette format, the operating system's routines and vectors.</li>
+      <li>Acorn Computers, <i>Atom Colour Board</i>, issue 1 (March 1982): the 50 Hz converter and the colours.</li>
+      <li>Motorola, <i>MC6847/MC6847Y Video Display Generator</i>, in the <i>8-Bit Microprocessor and Peripheral Data</i> book (1983): the modes, the timing and the colours.</li>
+    </ul>
+
+    <footer><a href="../">&larr; Back to Acorn Atom</a> · <a href="../../emulators/">Emulators</a> · <a href="../../">All projects</a></footer>
+  </main>
+</body>
+</html>
