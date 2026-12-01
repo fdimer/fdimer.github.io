@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>8080 Bench</title>
+  <meta name="description" content="8080 Bench: an Intel 8080 emulator for debugging and designing hardware. Runs in your browser.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../emulators/">&larr; Emulators</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">&gt; LOAD "8080BENCH"</p>
+      <h1>8080 Bench</h1>
+      <p class="lead">The third bench, after <a href="../z80-bench/">Z80 Bench</a> and <a href="../6502-bench/">6502 Bench</a>: the same bench built around the Intel 8080, the processor of the MITS Altair 8800. Debug programs and design hardware right in your browser, with nothing to install.</p>
+    </header>
+
+    <a class="button" href="app/">Open the emulator</a>
+    <a class="button secondary" href="docs/">Documentation</a>
+
+    <h2>Features</h2>
+    <ul class="features">
+      <li><b>Pinout:</b> the 40-pin 8080A, updated every T-state. Click &phi;1 or &phi;2 to pulse the clock, and INT, HOLD, READY and RESET to drive them by hand</li>
+      <li><b>Status latch:</b> in T1 of every machine cycle SYNC goes high and the data bus carries the status byte (MEMR, INP, M1, OUT, HLTA, STACK, /WO, INTA). The bench decodes it, as an 8228 or 8212 latches it, and as an Altair front panel lights it</li>
+      <li><b>Bus timing:</b> SYNC, DBIN, /WR and WAIT for every T-state of the current instruction, with wait states from READY, bus release on HOLD, and the halt state</li>
+      <li><b>Program input:</b> an assembler with Intel's 8080 mnemonics, as in the Intel manuals and Altair listings, or raw hex and Intel HEX. Import .asm, .hex, .bin or .com files and choose the address they load at</li>
+      <li><b>Pin faults:</b> disconnect any bus or control pin, or hold it high or low, and watch what the program does</li>
+      <li><b>Memory, disassembly and memory bitmap:</b> scrolling views that follow the instruction being executed; loading hex turns it into labelled source you can edit and reassemble</li>
+      <li><b>Stepping:</b> one T-state, one instruction, or run at 5 Hz up to full speed, with breakpoints, register stops, and memory, pin and bus stops</li>
+    </ul>
+
+    <h2>Verified</h2>
+    <p>Passes the four standard 8080 test programs, TST8080, 8080PRE, CPUTEST and the full 8080EXM instruction exerciser, with T-state counts that match a reference emulator exactly. The undocumented duplicate opcodes run as the 8080 runs them.</p>
+
+    <h2>Coming next</h2>
+    <p>The MITS Altair 8800, on its own branch: the front panel with its lights and switches, the sense switches, and the 88-2SIO serial card with a terminal, as a reference for building a real Altair clone.</p>
+
+    <h2>Source</h2>
+    <a class="button secondary" href="https://github.com/fdimer/8080-bench">View on GitHub</a>
+
+    <h2>Licence</h2>
+    <p>Free for anyone to use non-commercially under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial License 1.0.0</a>.</p>
+
+    <footer><a href="../emulators/">&larr; Back to emulators</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>
