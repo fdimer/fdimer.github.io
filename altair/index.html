@@ -29,12 +29,14 @@
       <li><b>Sense switches:</b> A15–A8, read with <code>IN 377Q</code></li>
       <li><b>Memory:</b> 88-1MCS 1K boards with write protect, or 88-16MCS 16K boards</li>
       <li><b>88-2SIO:</b> two 6850 ACIAs at 10h–13h with jumpered baud rates and real character timing, a terminal on port 0, paper tape reading through it, and the optional interrupt jumper</li>
+      <li><b>88-ACR cassette:</b> the UART at ports 6 and 7 and the 2400/1850 Hz modem: load a recording or a byte image, record what a program saves, and keep it as a WAV you can play into a real Altair</li>
+      <li><b>ROM board:</b> the 88-PMC's eight 1702A sockets with its wait states, or an EPROM board of 2716s, enough for MITS's 16K ROM BASIC</li>
       <li><b>Hex display:</b> a preview of the hex display planned for the clone, showing address, data and status whenever the machine is stopped</li>
       <li><b>The bench underneath:</b> the 8080's pinout and bus timing, disassembly, memory, registers and breakpoints, at 2 MHz or full speed</li>
     </ul>
 
     <h2>Software</h2>
-    <p>An echo program is loaded at start-up. MITS software, such as Altair BASIC and its loaders, is not included: toggle in a loader from the manual and read your own tape image through the terminal.</p>
+    <p>An echo program is loaded at start-up. MITS software is not included, but runs from your own images: ROM BASIC 4.1 from its eight ROMs, the turnkey monitor and VTL-2 from PROMs, and tape software through the terminal's paper tape reader or the cassette. The documentation gives the settings for each.</p>
 
     <h2>Source</h2>
     <p>The <code>altair</code> branch of 8080 Bench.</p>

@@ -330,6 +330,13 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
 .sio2 { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-family: var(--font-mono); font-size: 12.5px; }
 .sio2 dt { color: var(--muted); font-family: var(--font-ui); }
 .sio2 dd { margin: 0; }
+.romtape { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 24px; }
+@media (max-width: 900px) { .romtape { grid-template-columns: minmax(0, 1fr); } }
+table.sockets { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; width: 100%; }
+table.sockets td { padding: 2px 6px; border-bottom: 1px solid var(--line); }
+table.sockets td.s { font-family: var(--font-mono); color: var(--muted); white-space: nowrap; }
+table.sockets button { padding: 1px 8px; font-size: 12px; }
+.tapeinfo { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
 </style>
 
 <div class="wrap">
@@ -392,6 +399,42 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
     <p class="hint">Click the terminal and type: each key goes to port 0's receiver, and whatever the program writes to port 0 appears here. Bit 7 is cleared on screen, as a 7-bit terminal shows it. Read paper tape feeds a tape image through the same port, as the Teletype's reader did: toggle in a loader, set the sense switches it wants, RUN, then read the tape. The tapes and loaders are not included.</p>
   </section>
 
+  <section class="panel termwrap" id="romTape">
+    <h2>ROM board and cassette <span class="aside">88-PMC or 2716 EPROM board · 88-ACR at 6, 7</span></h2>
+    <div class="romtape">
+      <div>
+        <div class="row" style="margin-top:0">
+          <label class="inline" for="romKind">Board <select id="romKind"><option value="none">none</option><option value="1702A">88-PMC, eight 1702A (2K)</option><option value="2716">EPROM board, eight 2716 (16K)</option></select></label>
+          <label class="inline" for="romBase">at <select id="romBase"></select></label>
+          <label class="inline" for="romWaits" title="The 88-PMC's wait circuit: 0 to 3 wait states on every read of the board, for slow PROMs (1 suits a 1702A)">waits <select id="romWaits"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+        </div>
+        <div class="row">
+          <button id="romLoad" type="button" title="Intel HEX files go where their addresses say; a binary image goes from the start of the board (or the socket chosen with its own Load button)">Load ROM files…</button>
+          <input type="file" id="romFile" multiple hidden>
+        </div>
+        <table class="sockets" id="romSockets"></table>
+        <div class="msg" id="romMsg"></div>
+      </div>
+      <div>
+        <div class="row" style="margin-top:0">
+          <button id="tapeLoad" type="button" title="A recording (.wav, .mp3…) is demodulated as the ACR's modem would; a byte image (.tap, .bin) becomes a tape of those bytes at 300 baud">Load tape…</button>
+          <input type="file" id="tapeFile" hidden>
+          <button id="tapePlay" type="button">Play</button>
+          <button id="tapeStop" type="button">Stop</button>
+          <button id="tapeRew" type="button">Rewind</button>
+        </div>
+        <div class="row">
+          <button id="tapeRec" type="button" title="Catches every byte the program sends to the ACR (port 7) until you press it again">Record</button>
+          <button id="tapeSaveWav" type="button" disabled>Save recording (.wav)</button>
+          <button id="tapeSaveBin" type="button" disabled>Save bytes (.tap)</button>
+        </div>
+        <div class="mono tapeinfo" id="tapeInfo">No tape loaded.</div>
+        <div class="msg" id="tapeMsg"></div>
+      </div>
+    </div>
+    <p class="hint">The ROM board answers reads from its 2K or 16K and ignores writes; an empty socket reads FFh. Intel HEX ROM files go where their addresses say; your browser keeps the ROMs you load (they are not part of this page). The cassette is the 88-ACR: its UART at ports 6 and 7, 300 baud, 8 data bits, 1 stop bit, with 2400 Hz for a 1 and 1850 Hz for a 0. A tape plays at its own speed whether or not the program keeps up, as a real one does (a byte that is not read in time is lost and flags an overrun). Record catches what the program writes to port 7, to save as a WAV you can play into a real Altair, or as bytes.</p>
+  </section>
+
   <div class="grid">
     <div class="col">
       <section class="panel">
@@ -430,7 +473,7 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
       </section>
 
       <section class="panel">
-        <h2>88-2SIO <span class="aside">two 6850 ACIAs at 10h–13h</span></h2>
+        <h2>Serial ports <span class="aside">88-2SIO at 10h–13h · 88-ACR at 6, 7</span></h2>
         <dl class="sio2" id="sio2"></dl>
         <div class="iolog" id="iolog"></div>
       </section>
@@ -523,6 +566,8 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
           <select id="baud0"></select>
           <label for="baud1">2SIO port 1 baud</label>
           <select id="baud1"></select>
+          <label for="acrJ">ACR interrupts</label>
+          <label class="inline"><input type="checkbox" id="acrJ"> 88-ACR IRQ to PINT</label>
           <label for="intJ">Interrupt jumper</label>
           <label class="inline"><input type="checkbox" id="intJ"> 2SIO IRQ to PINT</label>
           <label for="intVec">Data bus during INTA</label>
@@ -1048,6 +1093,14 @@ if (typeof module !== 'undefined') module.exports = { assemble, ASM_TABLE };
 //            input through PRDY; EXAMINE and EXAMINE NEXT jam a JMP or a NOP into the CPU through the data bus;
 //            DEPOSIT pulses MWRITE; PROTECT and UNPROTECT set the flip-flop on the addressed memory board; the
 //            sense switches (A15–A8) are read by IN 377 octal (FFh).
+//   88-ACR   the audio cassette interface: an 88-SIO board (a UART, AY-5-1013 type) at 6 and 7, wired for
+//            300 baud, 8 data bits, 1 stop bit, no parity, and a modem board that records a 1 as 2400 Hz and a
+//            0 as 1850 Hz (the 2 MHz clock divided by 104 or 135, then by 8) and plays back through a phase-locked
+//            loop. Status (port 6): bit 0 low = a byte has come in, bit 7 low = the transmitter is free, bit 4
+//            overrun, bit 3 framing error, bit 2 parity error; the bits the board does not drive read 1 (DI pull-ups).
+//   88-PMC   PROM board: eight sockets (A-H) of 1702A PROMs, 256 bytes each, 2K from a start address set in 2K steps
+//            by switches (A15-A11); A10-A8 pick the socket. Its wait circuit adds 0 to 3 wait states to every
+//            read of the board, through XRDY. An empty socket reads FFh.
 //   88-2SIO  two 6850 ACIAs at 20–23 octal (10h–13h): port 0 (10h status/control, 11h data) to the terminal,
 //            port 1 (12h, 13h) not connected. Baud rates by jumper: 110, 150, 300, 1200, 1800, 2400, 4800, 9600
 //            (the ACIA's clock is 16 times the rate). The single-level interrupt jumper ties IRQ to PINT.
@@ -1062,7 +1115,7 @@ const ALT = { CPU_HZ: 2000000, BAUDS: [110, 150, 300, 1200, 1800, 2400, 4800, 96
 // (01 enables the transmit interrupt), 7 receive interrupt enable.
 // Timing runs on the CPU's T-state count: a character takes start + data + parity + stop bits at the baud rate.
 class Acia6850 {
-  constructor(name) { this.name = name; this.baud = 9600; this.reset(); this.onTx = null; this.rxQ = []; this.txLog = 0; }
+  constructor(name) { this.name = name; this.baud = 9600; this.reset(); this.onTx = null; this.rxQ = []; this.lastTx = 0; this.afterCr = -1; }
   reset() { this.cr = 0x03; this.inReset = true; this.rdr = 0; this.rdrf = false; this.ovrn = false; this.txBusyUntil = 0; this.tdr = null; this.rxAt = 0; }
   div() { return [1, 16, 64, 16][this.cr & 3]; }
   bits() { const w = this.cr >> 2 & 7; const data = w < 4 ? 7 : 8, stop = (w === 4 || w < 2) ? 2 : 1, par = (w === 4 || w === 5) ? 0 : 1; return { data, stop, par, frame: 1 + data + par + stop }; }
@@ -1071,10 +1124,14 @@ class Acia6850 {
   tick(now) {
     if (this.inReset) return;
     // the shift register finished: the waiting character moves into it at that moment
-    if (this.tdr !== null && now >= this.txBusyUntil) { const v = this.tdr; this.tdr = null; this.txBusyUntil += this.charT(); if (this.onTx) this.onTx(this.bits().data === 7 ? v & 0x7F : v); }
+    if (this.tdr !== null && now >= this.txBusyUntil) { const v = this.tdr; this.tdr = null; this.lastTx = this.txBusyUntil; this.txBusyUntil += this.charT(); if (this.onTx) this.onTx(this.bits().data === 7 ? v & 0x7F : v); }
     if (this.rxQ.length && now >= this.rxAt) {
       if (this.rdrf) { if (this.rxQ.length > 512) { this.ovrn = true; this.rxQ.shift(); } return; }   // the terminal waits while RDRF is set (paced input)
-      const v = this.rxQ.shift(); this.rdr = this.bits().data === 7 ? v & 0x7F : v; this.rdrf = true; this.rxAt = now + this.charT();
+      // typed or pasted text (flag 100h) waits after each CR until the program's output has been quiet for 0.1 s,
+      // as someone typing ahead would: BASIC reads a key while it runs, to look for Ctrl-C, and drops it
+      if ((this.rxQ[0] & 0x100) && this.afterCr >= 0 && now - Math.max(this.afterCr, this.lastTx) < ALT.CPU_HZ / 10) return;
+      const raw = this.rxQ.shift(), v = raw & 0xFF; this.rdr = this.bits().data === 7 ? v & 0x7F : v; this.rdrf = true; this.rxAt = now + this.charT();
+      this.afterCr = (raw & 0x100) && (v & 0x7F) === 13 ? now : -1;
     }
   }
   status(now) {
@@ -1098,10 +1155,135 @@ class Acia6850 {
   writeData(v, now) {
     if (this.inReset) return;
     this.tick(now);
-    if (this.tdr === null && now >= this.txBusyUntil) { this.txBusyUntil = now + this.charT(); if (this.onTx) this.onTx(this.bits().data === 7 ? v & 0x7F : v); }
+    if (this.tdr === null && now >= this.txBusyUntil) { this.txBusyUntil = now + this.charT(); this.lastTx = now; if (this.onTx) this.onTx(this.bits().data === 7 ? v & 0x7F : v); }
     else this.tdr = v;   // waits in the transmit data register for the shift register
   }
-  send(bytes) { for (const b of bytes) this.rxQ.push(b & 0xFF); }
+  send(bytes, paced) { for (const b of bytes) this.rxQ.push((b & 0xFF) | (paced ? 0x100 : 0)); }
+}
+
+// ---- the 88-ACR's UART (on its 88-SIO board) ----
+class Uart88 {
+  constructor() { this.baud = 300; this.frame = 10; this.reset(); this.onTx = null; this.source = null; }
+  reset() { this.rdr = 0; this.rdav = false; this.ovr = false; this.fe = false; this.inten = false; this.outen = false; this.txBusyUntil = 0; this.thr = null; }
+  charT() { return Math.round(ALT.CPU_HZ * this.frame / this.baud); }
+  tick(now) {
+    if (this.thr !== null && now >= this.txBusyUntil) { const v = this.thr; this.thr = null; const at = this.txBusyUntil; this.txBusyUntil += this.charT(); if (this.onTx) this.onTx(v, at); }
+    if (this.source) for (const [v, fe] of this.source(now)) { if (this.rdav) this.ovr = true; this.rdr = v; this.fe = !!fe; this.rdav = true; }
+  }
+  // bits the board does not drive (1, 5, 6) read 1; the ready bits are active low
+  status(now) { this.tick(now); return 0x62 | (this.rdav ? 0 : 1) | (this.thr === null ? 0 : 0x80) | (this.ovr ? 0x10 : 0) | (this.fe ? 0x08 : 0); }
+  control(v) { this.inten = !!(v & 1); this.outen = !!(v & 2); }
+  readData(now) { this.tick(now); const v = this.rdr; this.rdav = false; this.ovr = false; this.fe = false; return v; }
+  writeData(v, now) {
+    this.tick(now);
+    if (this.thr === null && now >= this.txBusyUntil) { this.txBusyUntil = now + this.charT(); if (this.onTx) this.onTx(v, now); }
+    else this.thr = v;
+  }
+  irq(now) { this.tick(now); return (this.inten && this.rdav) || (this.outen && this.thr === null); }
+}
+
+// ---- the cassette deck on the 88-ACR: a tape is a list of bytes with the time (in seconds) each starts ----
+class AcrDeck {
+  constructor(uart) { this.uart = uart; this.tape = null; this.playing = false; this.pos = 0; this.t0 = 0; this.rec = null; uart.source = now => this.due(now); }
+  load(tape) { this.tape = tape; this.playing = false; this.pos = 0; }
+  play(now) { if (!this.tape) return; this.playing = true; this.t0 = now - (this.pos ? this.tape.times[this.pos] * ALT.CPU_HZ : 0); }
+  stop() { this.playing = false; }
+  rewind() { this.pos = 0; this.playing = false; }
+  due(now) {
+    const out = []; if (!this.playing || !this.tape) return out;
+    const tp = this.tape;
+    while (this.pos < tp.bytes.length && this.t0 + tp.times[this.pos] * ALT.CPU_HZ <= now) { out.push([tp.bytes[this.pos], tp.fe ? tp.fe[this.pos] : 0]); this.pos++; }
+    if (this.pos >= tp.bytes.length) this.playing = false;
+    return out;
+  }
+  record(on) { this.rec = on ? [] : null; }
+  captured(v, at) { if (this.rec) this.rec.push([v, at / ALT.CPU_HZ]); }
+}
+// a byte image (.tap, .bin) as a tape: a second of leader tone, then the bytes back to back at 300 baud
+function acrTapeFromBytes(bytes, leader = 1) { const ct = 10 / 300; return { bytes: Uint8Array.from(bytes), times: Float64Array.from(bytes, (v, i) => leader + i * ct) }; }
+// FSK demodulation of a recording, as the modem board's filters and phase-locked loop do it: the signal's energy
+// near 2400 Hz and near 1850 Hz over a sliding window of a third of a bit; the stronger tone gives the bit (2400 Hz
+// is a 1). Where both are weak (no carrier) the line idles at 1. Then the UART's framing at 300 baud: a start bit
+// (0), eight data bits sampled at their middles, least significant first, and a stop bit (1).
+function acrDecode(samples, rate) {
+  const n = samples.length, W = Math.max(4, Math.round(rate / 900)), f1 = 2400, f0 = 1850;
+  const c1 = Math.cos(2 * Math.PI * f1 / rate), s1 = Math.sin(2 * Math.PI * f1 / rate), c0 = Math.cos(2 * Math.PI * f0 / rate), s0 = Math.sin(2 * Math.PI * f0 / rate);
+  // running sums of the signal mixed with each tone (rotating phasors), over the last W samples
+  const I1 = new Float64Array(n + 1), Q1 = new Float64Array(n + 1), I0 = new Float64Array(n + 1), Q0 = new Float64Array(n + 1);
+  let a1 = 1, b1 = 0, a0 = 1, b0 = 0, peak = 0;
+  for (let i = 0; i < n; i++) {
+    const v = samples[i]; peak = Math.max(peak, Math.abs(v));
+    I1[i + 1] = I1[i] + v * a1; Q1[i + 1] = Q1[i] + v * b1; I0[i + 1] = I0[i] + v * a0; Q0[i + 1] = Q0[i] + v * b0;
+    let t = a1 * c1 - b1 * s1; b1 = a1 * s1 + b1 * c1; a1 = t; t = a0 * c0 - b0 * s0; b0 = a0 * s0 + b0 * c0; a0 = t;
+    if ((i & 1023) === 0) { const m1 = Math.hypot(a1, b1), m0 = Math.hypot(a0, b0); a1 /= m1; b1 /= m1; a0 /= m0; b0 /= m0; }
+  }
+  const floor = (peak * W / 2) * 0.15, seg = [[0, 1]]; let prev = 1;
+  for (let i = W; i <= n; i++) {
+    const e1 = Math.hypot(I1[i] - I1[i - W], Q1[i] - Q1[i - W]), e0 = Math.hypot(I0[i] - I0[i - W], Q0[i] - Q0[i - W]);
+    const bit = (e1 < floor && e0 < floor) ? 1 : e1 >= e0 ? 1 : 0;
+    if (bit !== prev) { seg.push([(i - W / 2) / rate, bit]); prev = bit; }
+  }
+  const T = samples.length / rate, at = t => { let lo = 0, hi = seg.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (seg[m][0] <= t) lo = m; else hi = m - 1; } return seg[lo][1]; };
+  const bytes = [], times = [], fe = [], bt = 1 / 300;
+  for (let k = 1; k < seg.length; k++) {
+    let t = seg[k][0]; if (seg[k][1] !== 0) continue;
+    if (bytes.length && t < times[times.length - 1] + 9.5 * bt) continue;
+    if (t + 9.6 * bt > T || at(t + 0.5 * bt) !== 0) continue;
+    let v = 0; for (let b = 0; b < 8; b++) v |= at(t + (1.5 + b) * bt) << b;
+    bytes.push(v); times.push(t); fe.push(at(t + 9.5 * bt) ? 0 : 1);
+  }
+  return { bytes: Uint8Array.from(bytes), times: Float64Array.from(times), fe: Uint8Array.from(fe) };
+}
+// a recording of bytes with their times (seconds): leader tone, then each byte's ten bits as phase-continuous sine
+function acrEncode(rec, rate = 44100, leader = 1) {
+  const bt = 1 / 300, t0 = rec.length ? rec[0][1] : 0;
+  const starts = rec.map(([, t], i) => leader + Math.min(t - t0, (i ? 1e9 : 0)));
+  // keep the program's own gaps, but no shorter than a character and no longer than 2 s
+  for (let i = 1; i < starts.length; i++) starts[i] = starts[i - 1] + Math.min(2, Math.max(10 * bt, rec[i][1] - rec[i - 1][1]));
+  const end = (starts.length ? starts[starts.length - 1] + 10 * bt : 0) + leader, n = Math.ceil(end * rate), out = new Float32Array(n);
+  let ph = 0, k = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    while (k < starts.length && t >= starts[k] + 10 * bt) k++;
+    let bit = 1;
+    if (k < starts.length && t >= starts[k]) { const j = Math.floor((t - starts[k]) / bt); bit = j === 0 ? 0 : j <= 8 ? rec[k][0] >> (j - 1) & 1 : 1; }
+    ph += 2 * Math.PI * (bit ? 2400 : 1850) / rate; out[i] = 0.6 * Math.sin(ph);
+  }
+  return out;
+}
+function wavFile(samples, rate) {   // 16-bit mono PCM
+  const n = samples.length, buf = new ArrayBuffer(44 + 2 * n), d = new DataView(buf), str = (o, s) => { for (let i = 0; i < s.length; i++) d.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); d.setUint32(4, 36 + 2 * n, true); str(8, 'WAVE'); str(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); str(36, 'data'); d.setUint32(40, 2 * n, true);
+  for (let i = 0; i < n; i++) d.setInt16(44 + 2 * i, Math.max(-1, Math.min(1, samples[i])) * 32767, true);
+  return new Uint8Array(buf);
+}
+
+// ---- the ROM board: the 88-PMC (eight 1702A, 256 bytes each: 2K) or an EPROM board of eight 2716s (2K each: 16K) ----
+// The board decodes its start address on the upper address lines and picks a socket with the next three; an empty
+// socket reads FFh. The 88-PMC's wait circuit adds 0-3 wait states to each read of it (1 suits a 1702A's 1 us access).
+// The 2716 board is not a MITS product: MITS's own ROM BASIC came as eight 2K ROMs for C000h-FFFFh, and a board of
+// 2716s (or one 27C512) is what a clone uses for them.
+const ROMBOARDS = { '1702A': { name: '88-PMC, eight 1702A (2K)', socket: 0x100, waits: 1, base: 0xF800 }, '2716': { name: 'EPROM board, eight 2716 (16K)', socket: 0x800, waits: 0, base: 0xC000 } };
+class Pmc {
+  constructor() { this.fitted = true; this.setKind('1702A'); }
+  setKind(kind) { const k = ROMBOARDS[kind]; this.kind = kind; this.socket = k.socket; this.size = 8 * k.socket; this.base = k.base; this.waits = k.waits; this.sockets = Array.from({ length: 8 }, () => null); this.names = Array(8).fill(''); }
+  setBase(a) { this.base = a & ~(this.size - 1) & 0xFFFF; }
+  covers(a) { return this.fitted && a >= this.base && a < this.base + this.size; }
+  read(a) { const s = this.sockets[(a - this.base) / this.socket | 0]; return s ? s[(a - this.base) % this.socket] : 0xFF; }
+  socketBase(i) { return this.base + i * this.socket; }
+  // put bytes at their addresses; returns how many fell on the board
+  place(addr, bytes, name) {
+    let n = 0;
+    bytes.forEach((v, i) => {
+      const a = (addr + i) & 0xFFFF; if (!(a >= this.base && a < this.base + this.size)) return;
+      const k = (a - this.base) / this.socket | 0; if (!this.sockets[k]) { this.sockets[k] = new Uint8Array(this.socket).fill(0xFF); }
+      if (name) this.names[k] = name;
+      this.sockets[k][(a - this.base) % this.socket] = v; n++;
+    });
+    return n;
+  }
+  clear(k) { this.sockets[k] = null; this.names[k] = ''; }
 }
 
 // ---- memory boards ----
@@ -1128,6 +1310,8 @@ class Altair {
   constructor() {
     this.mem = new AltairMemory();
     this.sio = [new Acia6850('port 0'), new Acia6850('port 1')];
+    this.acr = new Uart88(); this.deck = new AcrDeck(this.acr); this.acr.onTx = (v, at) => this.deck.captured(v, at); this.acrIntJumper = false;
+    this.pmc = new Pmc();
     this.switches = 0;           // A15–A0 toggle switches; A15–A8 are the sense switches
     this.jam = [];               // bytes the front panel is forcing onto the data bus (EXAMINE, EXAMINE NEXT)
     this.intJumper = false;      // 2SIO single-level interrupt jumper: IRQ drives PINT
@@ -1135,21 +1319,28 @@ class Altair {
     this.lastIO = null;
   }
   // the CPU's view: memory read (or the panel's jammed byte), memory write, input and output
-  read(a) { if (this.jam.length) return this.jam.shift(); return this.mem.read(a); }
-  peek(a) { return this.mem.read(a); }
-  write(a, v) { this.mem.write(a, v); }
+  read(a) { if (this.jam.length) return this.jam.shift(); return this.peek(a); }
+  peek(a) { a &= 0xFFFF; return this.pmc.covers(a) ? this.pmc.read(a) : this.mem.read(a); }
+  write(a, v) { if (this.pmc.covers(a & 0xFFFF)) return; this.mem.write(a, v); }   // a PROM ignores writes
+  // wait states the PROM board adds to a read of it (instruction fetch, memory or stack read)
+  readWaits(k, a) { return (k === 'M1' || k === 'MR' || k === 'SR') && typeof a === 'number' && this.pmc.covers(a) && !this.jam.length ? this.pmc.waits : 0; }
+  mapped(a) { return a < this.mem.top || this.pmc.covers(a); }
   input(p) {
     p &= 0xFF; const t = this.now();
     if (p === 0xFF) return this.switches >> 8 & 0xFF;          // sense switches, IN 377 octal
     if (p >= 0x10 && p <= 0x13) { const s = this.sio[(p - 0x10) >> 1]; return (p & 1) ? s.readData(t) : s.status(t); }
+    if (p === 6) return this.acr.status(t);
+    if (p === 7) return this.acr.readData(t);
     return 0xFF;
   }
   output(p, v) {
     p &= 0xFF; const t = this.now();
     if (p >= 0x10 && p <= 0x13) { const s = this.sio[(p - 0x10) >> 1]; if (p & 1) s.writeData(v, t); else s.control(v, t); }
+    if (p === 6) this.acr.control(v);
+    if (p === 7) this.acr.writeData(v, t);
   }
-  irq() { if (!this.intJumper) return false; const t = this.now(); for (const s of this.sio) { s.tick(t); if (s.irq(t)) return true; } return false; }
-  tick() { const t = this.now(); for (const s of this.sio) s.tick(t); }
+  irq() { const t = this.now(); if (this.acrIntJumper && this.acr.irq(t)) return true; if (!this.intJumper) return false; for (const s of this.sio) { s.tick(t); if (s.irq(t)) return true; } return false; }
+  tick() { const t = this.now(); for (const s of this.sio) s.tick(t); this.acr.tick(t); }
 }
 
 // ---- the 8800 Display/Control board's state machine (Theory of Operation, Display/Control board) ----
@@ -1182,7 +1373,7 @@ class FrontPanel {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { ALT, Acia6850, AltairMemory, Altair, FrontPanel };
+if (typeof module !== 'undefined') module.exports = { ALT, Acia6850, AltairMemory, Altair, FrontPanel, Uart88, AcrDeck, Pmc, ROMBOARDS, acrTapeFromBytes, acrDecode, acrEncode, wavFile };
 </script>
 <script>
 (() => {
@@ -1234,7 +1425,7 @@ const bus = {
   read(a) { return alt.read(a); },
   peek(a) { return alt.peek(a & 0xFFFF); },
   write(a, v) { disDirty = true; alt.write(a, v); },
-  input(p) { const lo = p & 0xFF; const v = alt.input(lo); if (lo !== 0x10 && lo !== 0x12) { ioLog.push({ dir: 'IN', p: lo, v, t: tTotal }); trimLog(); } return v; },
+  input(p) { const lo = p & 0xFF; const v = alt.input(lo); if (lo !== 0x10 && lo !== 0x12 && lo !== 6) { ioLog.push({ dir: 'IN', p: lo, v, t: tTotal }); trimLog(); } return v; },
   output(p, v) { portOut.set(p & 0xFF, v); alt.output(p & 0xFF, v); ioLog.push({ dir: 'OUT', p: p & 0xFF, v, t: tTotal }); trimLog(); }
 };
 function trimLog() { if (ioLog.length > 60) ioLog.splice(0, ioLog.length - 60); }
@@ -1451,7 +1642,8 @@ function beginInstruction() {
 }
 // one clock: returns 'mid' | 'done' | 'wait' | 'hold' | 'reset' | 'noclock'
 // PRDY (the front panel) and XRDY (the READY pin you can click) both have to be high
-function readyNow() { return pins.ready === 1 && fp.cycleReady; }
+let boardWait = 0;   // wait states the ROM board still holds the cycle for (it pulls XRDY low)
+function readyNow() { return pins.ready === 1 && fp.cycleReady && boardWait === 0; }
 // the front panel holds the CPU in the wait state of an instruction fetch: shown without running the instruction,
 // so that EXAMINE can jam a JMP or a NOP into it and DEPOSIT changes memory before it is read
 let fpAtStop = false;
@@ -1474,6 +1666,7 @@ function tick0() {
   }
   if (inReset) { inReset = false; }
   if (waitT) {
+    if (boardWait > 0) { boardWait--; cpu.cycles++; curT = Object.assign({}, waitT, { t: 'TW', waitIns: true, wait: 1, first: false }); return 'mid'; }
     if (!readyNow()) { curT = Object.assign({}, waitT, { t: 'TW', waitIns: true, wait: 1, first: false }); return 'wait'; }
     waitT = null;
   }
@@ -1499,7 +1692,7 @@ function tick0() {
   }
   const T = timeline[ti];
   curT = T; ti++;
-  if (T.ws) waitT = T;
+  if (T.ws) { waitT = T; boardWait = alt.readWaits(T.k, T.a); }
   if (ti >= timeline.length) { if (!curInstr.halt) instrCount++; doneBefore = watches.size && pre ? regVals(pre) : null; donePc = pre ? pre.pc : -1; doneMem = memBefore; memBefore = null; pre = null; return 'done'; }
   return 'mid';
 }
@@ -1616,7 +1809,8 @@ function frame(now, gen) {
       if (alt.intJumper) syncInt();
       const cyc = cpu.step();
       if (!cyc.length) { const n = Math.max(1, Math.min(budget, 2000)); tTotal += n; budget -= n; cpu.cycles += n; ledAccT(HALT_T, n); continue; }   // halt state: the clock runs on
-      const ct = cycleT(cyc); tTotal += ct; budget -= ct; instrCount++; last = cyc; ledAccCycles(cyc);
+      let ct = cycleT(cyc); if (alt.pmc.fitted && alt.pmc.waits) for (const c of cyc) { const w = alt.readWaits(c.k, c.a); if (w) { ct += w; cpu.cycles += w; } }
+      tTotal += ct; budget -= ct; instrCount++; last = cyc; ledAccCycles(cyc);
       if (checkBoundary()) { finishFast(last, pc); return; }
       if (wb) { const wn = watchHit(wb); if (wn != null) { finishFast(last, pc); watchStop(wn); return; } }
       if (mb) { const mh = memHit(mb); if (mh) { finishFast(last, pc); watchStop(mh); return; } }
@@ -1810,7 +2004,7 @@ function renderMem(focus) {
     let asc = '';
     for (let c = 0; c < 16; c++) {
       const a = (base + c) & 0xFFFF;
-      const mapped = a < memSize || mirror;
+      const mapped = alt.mapped(a);
       const v = bus.peek(a);
       const cls = ['b', c === 8 ? 'gap' : '', !mapped ? 'un' : '', pcSet.has(a) ? 'pc' : '', lastWrites.has(a) ? 'wr' : '', memWatches.has(a) ? 'mw' : '', a === s.sp ? 'sp' : ''].join(' ');
       html += `<td class="${cls}" data-a="${a}">${mapped ? h2(v) : '··'}</td>`;
@@ -1830,13 +2024,13 @@ function renderIO() {
     const ctl = s.inReset ? 'master reset (11 in bits 1–0)' : `÷${s.div()}, ${WORDS[cr >> 2 & 7]}${cr & 0x80 ? ', receive interrupt' : ''}${(cr & 0x60) === 0x20 ? ', transmit interrupt' : ''}`;
     const bits = ['RDRF', 'TDRE', 'DCD', 'CTS', 'FE', 'OVRN', 'PE', 'IRQ'].filter((n, b) => st >> b & 1).join(' ') || '–';
     return `<dt>Port ${i} (${h2(0x10 + 2 * i)}h, ${h2(0x11 + 2 * i)}h)</dt><dd>${i === 0 ? 'terminal' : 'not connected'} · ${s.baud} baud jumper</dd><dt>Control</dt><dd>${h2(cr)}h ${esc(ctl)}</dd><dt>Status</dt><dd>${h2(st)}h ${bits}${s.rxQ.length ? ` · ${s.rxQ.length.toLocaleString('en-AU')} waiting to be received` : ''}</dd>`;
-  }).join('');
+  }).join('') + (() => { const st = alt.acr.status(t); return `<dt>88-ACR (06h, 07h)</dt><dd>UART, 300 baud, 8 bits, 1 stop${alt.acr.inten ? ', input interrupt' : ''}${alt.acr.outen ? ', output interrupt' : ''}</dd><dt>Status</dt><dd>${h2(st)}h ${[st & 1 ? '' : 'input ready', st & 0x80 ? '' : 'output ready', st & 0x10 ? 'overrun' : '', st & 8 ? 'framing error' : ''].filter(Boolean).join(', ') || '–'}</dd>`; })();
   $('iolog').innerHTML = ioLog.slice(-14).reverse().map(e => `<div>${e.dir === 'OUT' ? 'OUT' : 'IN '} port <b>${h2(e.p & 0xFF)}h</b> ${e.dir === 'OUT' ? '←' : '→'} <b>${h2(e.v)}h</b>  <span>(T ${e.t})</span></div>`).join('') || '<div class="empty">No input or output yet (status reads are not logged).</div>';
 }
 function render() {
   const pcNow = regsView().pc, focus = pcNow !== lastFocusPc || tTotal !== lastFocusT;
   lastFocusPc = pcNow; lastFocusT = tTotal;
-  renderPins(); renderRegs(); renderStops(); renderDebug(); bmpDraw(); renderTiming(); renderDis(focus); renderMem(focus); renderIO(); renderPanel(); renderTerm();
+  renderPins(); renderRegs(); renderStops(); renderDebug(); bmpDraw(); renderTiming(); renderDis(focus); renderMem(focus); renderIO(); renderPanel(); renderTerm(); renderTapeLight();
   $('cntPC').textContent = h4(pcNow) + 'h';
   $('cntT').textContent = tTotal.toLocaleString('en-AU');
   $('cntI').textContent = instrCount.toLocaleString('en-AU');
@@ -1846,7 +2040,7 @@ function render() {
 // ---------- scrolling memory and disassembly views ----------
 const MEM_ROW = 20, DIS_ROW = 22;
 const peekB = a => bus.peek(a & 0xFFFF);
-const MAPPED = a => a < memSize || mirror;
+const MAPPED = a => alt.mapped(a);
 let disLines = [], disDirty = true, disBuiltAt = 0, lastFocusPc = -1, lastFocusT = -1, memPending = null;
 // linear disassembly of all mapped memory, re-aligned so the PC always starts a line
 function buildDis(pc) {
@@ -2612,7 +2806,7 @@ function renderPanel(force) {
   $('apHexS').textContent = h4(s); $('apHexSS').textContent = h2(s >> 8); $('apHexSD').textContent = h2(s & 0xFF);
   // the hex display planned for the clone: shows the bus while WAIT or HLTA is lit, RUN otherwise
   const st = T.st !== null && T.st !== undefined ? T.st : ledSt, stopped = T.wait || (st & 8);
-  $('apVfd').textContent = off ? '' : stopped && typeof T.a === 'number' ? `A:${h4(T.a)} D:${h2(diOf(T))} ${statusText(st)}`.slice(0, 32) : 'RUN';
+  $('apVfd').textContent = off ? '' : stopped && typeof T.a === 'number' ? `A:${h4(T.a)} D:${h2(diOf(T))} ${statusText(st)}`.slice(0, 32) : cpu.halted ? `HLTA  PC:${h4(cpu.pc)}` : 'RUN';
 }
 // ---- the terminal: 24 lines of 80 columns on port 0 ----
 const TERM = { rows: [''], col: 0, dirty: true };
@@ -2631,6 +2825,8 @@ function termPut(v) {
   TERM.dirty = true;
 }
 alt.sio[0].onTx = termPut;
+let tapeSig = '';
+function renderTapeLight() { const sig = deck.pos + '|' + deck.playing + '|' + (deck.rec ? deck.rec.length : -1); if (sig !== tapeSig) { tapeSig = sig; renderTape(); } }
 function renderTerm() {
   if (!TERM.dirty) return; TERM.dirty = false;
   const el = $('atTerm'), R = TERM.rows, last = R.length - 1, atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
@@ -2641,9 +2837,77 @@ function renderTerm() {
   $('atInfo').textContent = (tapeOn ? `tape: ${q.toLocaleString('en-AU')} bytes still to read` : q ? `${q} characters waiting` : '') + ` · port 0 ${alt.sio[0].baud} baud`;
   $('atTapeStop').hidden = !tapeOn || !q; if (tapeOn && !q) tapeOn = false;
 }
-function termSend(codes) { alt.sio[0].send(codes); TERM.dirty = true; }
+function termSend(codes) { alt.sio[0].send(codes, true); TERM.dirty = true; }
 let tapeOn = false;
 function tapeStop() { if (tapeOn) { alt.sio[0].rxQ.length = 0; tapeOn = false; TERM.dirty = true; } }
+// ---- the ROM board ----
+const ROMKEY = k => 'altair.rom.' + k;
+function romSave() {
+  const b = alt.pmc; if (!b.fitted) return;
+  try { localStorage.setItem(ROMKEY(b.kind), JSON.stringify({ base: b.base, waits: b.waits, names: b.names, data: b.sockets.map(x => x ? btoa(String.fromCharCode(...x)) : null) })); } catch (e) {}
+}
+function romRestore(kind) {
+  const b = alt.pmc; b.setKind(kind);
+  try { const j = JSON.parse(localStorage.getItem(ROMKEY(kind)) || 'null'); if (j) { b.setBase(j.base); b.waits = j.waits; b.names = j.names; b.sockets = j.data.map(x => x ? Uint8Array.from(atob(x), c => c.charCodeAt(0)) : null); } } catch (e) {}
+}
+function romMsg(t, cls) { const m = $('romMsg'); m.textContent = t; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+function renderRom() {
+  const b = alt.pmc, fitted = b.fitted;
+  $('romKind').value = fitted ? b.kind : 'none'; $('romBase').disabled = $('romWaits').disabled = $('romLoad').disabled = !fitted;
+  if (!fitted) { $('romSockets').innerHTML = ''; return; }
+  $('romBase').innerHTML = Array.from({ length: 0x10000 / b.size }, (_, i) => `<option value="${i * b.size}">${h4(i * b.size)}h</option>`).join(''); $('romBase').value = String(b.base);
+  $('romWaits').value = String(b.waits);
+  const S = 'ABCDEFGH';
+  $('romSockets').innerHTML = b.sockets.map((x, i) => `<tr><td class="s">${S[i]} ${h4(b.socketBase(i))}–${h4(b.socketBase(i) + b.socket - 1)}h</td><td>${x ? esc(b.names[i] || 'ROM') : '<span style="color:var(--muted)">empty</span>'}</td><td style="text-align:right;white-space:nowrap"><button type="button" data-load="${i}">Load…</button> ${x ? `<button type="button" data-clear="${i}">Remove</button>` : ''}</td></tr>`).join('');
+  const ov = alt.mem.top > b.base ? `RAM boards reach ${h4(alt.mem.top - 1)}h, over the ROM from ${h4(b.base)}h: the ROM answers there.` : '';
+  if (ov) romMsg(ov, 'err');
+}
+let romSocketTarget = -1;
+function parseIntelHex(text) { const out = []; let base = 0; for (const l of text.split(/\r?\n/)) { const t = l.trim(); if (!t.startsWith(':')) continue; const b = t.slice(1).match(/../g).map(x => parseInt(x, 16)); if (b[3] === 0) out.push([(base + ((b[1] << 8) | b[2])) & 0xFFFF, b.slice(4, 4 + b[0])]); else if (b[3] === 2) base = ((b[4] << 8) | b[5]) << 4; } return out; }
+async function romFiles(files) {
+  const b = alt.pmc; let notes = [];
+  for (const f of files) {
+    const buf = new Uint8Array(await f.arrayBuffer()), text = new TextDecoder().decode(buf.subarray(0, 4096));
+    const name = f.name.replace(/\.(hex|txt|bin|rom)$/ig, '');
+    if (/^\s*:[0-9A-Fa-f]{10}/.test(text)) {
+      const recs = parseIntelHex(new TextDecoder().decode(buf)); let n = 0, outside = 0;
+      for (const [a, bytes] of recs) { const k = b.place(a, bytes, name); n += k; outside += bytes.length - k; }
+      notes.push(`${f.name}: ${n.toLocaleString('en-AU')} bytes${outside ? `, ${outside.toLocaleString('en-AU')} outside the board (${h4(b.base)}–${h4(b.base + b.size - 1)}h)` : ''}`);
+    } else {
+      const at = romSocketTarget >= 0 ? b.socketBase(romSocketTarget) : b.base, n = b.place(at, buf, name);
+      notes.push(`${f.name}: ${n.toLocaleString('en-AU')} bytes at ${h4(at)}h${n < buf.length ? ` (${(buf.length - n).toLocaleString('en-AU')} did not fit)` : ''}`);
+    }
+  }
+  romSocketTarget = -1; romSave(); disDirty = true; renderRom(); romMsg(notes.join('; ') + '.', 'ok'); render();
+}
+// ---- the cassette (88-ACR) ----
+const deck = alt.deck;
+function tapeMsg(t, cls) { const m = $('tapeMsg'); m.textContent = t; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+function renderTape() {
+  const tp = deck.tape, i = $('tapeInfo');
+  const rec = deck.rec ? ` · recording: ${deck.rec.length.toLocaleString('en-AU')} bytes` : '';
+  if (!tp) i.textContent = 'No tape loaded.' + rec;
+  else { const len = tp.bytes.length, sec = len ? tp.times[len - 1] + 10 / 300 : 0, at = deck.pos < len ? tp.times[deck.pos] : sec; i.textContent = `${deck.name || 'tape'}: ${deck.playing ? 'playing' : deck.pos >= len && len ? 'at the end' : 'stopped'} · byte ${deck.pos.toLocaleString('en-AU')} of ${len.toLocaleString('en-AU')} · ${at.toFixed(1)} of ${sec.toFixed(1)} s` + rec; }
+  $('tapeRec').textContent = deck.rec ? 'Stop recording' : 'Record';
+  const have = deck.lastRec && deck.lastRec.length; $('tapeSaveWav').disabled = $('tapeSaveBin').disabled = !have;
+}
+async function tapeFile(f) {
+  const buf = await f.arrayBuffer();
+  if (/\.(wav|mp3|ogg|m4a|aac|flac|aif|aiff)$/i.test(f.name)) {
+    tapeMsg(`Demodulating ${f.name}…`);
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), ab = await ac.decodeAudioData(buf.slice(0)); ac.close && ac.close();
+      const ch = ab.getChannelData(0), tp = acrDecode(ch, ab.sampleRate);
+      deck.load(tp); deck.name = f.name;
+      const fe = tp.fe.reduce((x, y) => x + y, 0);
+      tapeMsg(tp.bytes.length ? `${f.name}: ${tp.bytes.length.toLocaleString('en-AU')} bytes found in ${ab.duration.toFixed(1)} s of sound${fe ? `, ${fe} with framing errors` : ''}. Start the loader, then press Play.` : `${f.name}: no 300-baud data found (2400/1850 Hz tones).`, tp.bytes.length ? 'ok' : 'err');
+    } catch (e) { tapeMsg(`Could not read ${f.name} as sound: ${e.message || e}`, 'err'); }
+  } else {
+    const tp = acrTapeFromBytes(new Uint8Array(buf)); deck.load(tp); deck.name = f.name;
+    tapeMsg(`${f.name}: ${tp.bytes.length.toLocaleString('en-AU')} bytes as a 300-baud tape (${(tp.times[tp.times.length - 1] || 0).toFixed(0)} s). Start the loader, then press Play.`, 'ok');
+  }
+  renderTape();
+}
 function altInit() {
   buildPanel();
   const kind = $('memKind'), count = $('memCount');
@@ -2654,6 +2918,32 @@ function altInit() {
   count.onchange = apply; apply();
   for (const i of [0, 1]) { const sel = $('baud' + i); sel.innerHTML = ALT.BAUDS.map(b => `<option${b === 9600 ? ' selected' : ''}>${b}</option>`).join(''); sel.onchange = () => { alt.sio[i].baud = +sel.value; render(); }; alt.sio[i].baud = 9600; }
   $('intJ').onchange = () => { alt.intJumper = $('intJ').checked; syncInt(); render(); };
+  $('acrJ').onchange = () => { alt.acrIntJumper = $('acrJ').checked; syncInt(); render(); };
+  // ROM board
+  let romKind = 'none'; try { romKind = localStorage.getItem('altair.romKind') || '1702A'; } catch (e) { romKind = '1702A'; }
+  if (romKind === 'none') alt.pmc.fitted = false; else romRestore(romKind);
+  $('romKind').onchange = () => { const k = $('romKind').value; try { localStorage.setItem('altair.romKind', k); } catch (e) {} if (k === 'none') alt.pmc.fitted = false; else { alt.pmc.fitted = true; romRestore(k); } romMsg(''); disDirty = true; renderRom(); render(); };
+  $('romBase').onchange = () => { const b = alt.pmc, old = b.base; b.setBase(+$('romBase').value); romSave(); romMsg(`Board moved from ${h4(old)}h to ${h4(b.base)}h: the ROMs keep their sockets.`, 'ok'); disDirty = true; renderRom(); render(); };
+  $('romWaits').onchange = () => { alt.pmc.waits = +$('romWaits').value; romSave(); };
+  $('romLoad').onclick = () => { romSocketTarget = -1; $('romFile').click(); };
+  $('romFile').onchange = () => { const fs = [...$('romFile').files]; $('romFile').value = ''; if (fs.length) romFiles(fs); };
+  $('romSockets').addEventListener('click', e => { const l = e.target.closest('[data-load]'), c = e.target.closest('[data-clear]'); if (l) { romSocketTarget = +l.dataset.load; $('romFile').click(); } if (c) { alt.pmc.clear(+c.dataset.clear); romSave(); disDirty = true; renderRom(); render(); } });
+  renderRom();
+  // cassette
+  $('tapeLoad').onclick = () => $('tapeFile').click();
+  $('tapeFile').onchange = () => { const f = $('tapeFile').files[0]; $('tapeFile').value = ''; if (f) tapeFile(f); };
+  $('tapePlay').onclick = () => { if (!deck.tape) return tapeMsg('Load a tape first.', 'err'); if (deck.pos >= deck.tape.bytes.length) deck.rewind(); deck.play(cpu.cycles); tapeMsg('Playing into the ACR (port 7).'); renderTape(); };
+  $('tapeStop').onclick = () => { deck.stop(); renderTape(); };
+  $('tapeRew').onclick = () => { deck.rewind(); renderTape(); };
+  $('tapeRec').onclick = () => {
+    if (deck.rec) { deck.lastRec = deck.rec; deck.record(false); tapeMsg(`Recorded ${deck.lastRec.length.toLocaleString('en-AU')} bytes: save them as a WAV or as bytes.`, 'ok'); }
+    else { deck.record(true); tapeMsg('Recording what the program writes to the ACR (port 7)…'); }
+    renderTape();
+  };
+  const saved = (pr, what) => pr.then(n => tapeMsg(n ? `${what} saved as ${n}.` : 'Not saved.', n ? 'ok' : '')).catch(e => tapeMsg('Could not save: ' + (e.message || e), 'err'));
+  $('tapeSaveWav').onclick = () => saved(benchDownload(`altair-tape-${benchStamp()}.wav`, wavFile(acrEncode(deck.lastRec, 44100), 44100), 'audio/wav'), 'Recording');
+  $('tapeSaveBin').onclick = () => saved(benchDownload(`altair-tape-${benchStamp()}.tap`, Uint8Array.from(deck.lastRec.map(r => r[0])), 'application/octet-stream'), 'Bytes');
+  renderTape();
   const term = $('atTerm');
   term.addEventListener('keydown', e => {
     if (e.ctrlKey && e.key.length === 1 && /[a-z@\[\]\\^_]/i.test(e.key)) { e.preventDefault(); termSend([e.key.toUpperCase().charCodeAt(0) & 0x1F]); return; }

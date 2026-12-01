@@ -32,7 +32,9 @@
             <li><a href="#program">Toggling in a program</a></li>
             <li><a href="#examine">Watching EXAMINE on the bus</a></li>
             <li><a href="#terminal">The terminal and paper tape</a></li>
-            <li><a href="#sio">The 88-2SIO panel</a></li>
+            <li><a href="#romtape">ROM board and cassette</a></li>
+            <li><a href="#software">Running MITS software</a></li>
+            <li><a href="#sio">The serial ports panel</a></li>
             <li><a href="#system">System settings</a></li>
             <li><a href="#tools">The bench's tools</a></li>
           </ol>
@@ -43,6 +45,8 @@
             <li><a href="#hw-panel">How the front panel works the CPU</a></li>
             <li><a href="#hw-lights">What the lights show</a></li>
             <li><a href="#hw-sio">The 88-2SIO</a></li>
+            <li><a href="#hw-acr">The 88-ACR cassette interface</a></li>
+            <li><a href="#hw-rom">The ROM board</a></li>
             <li><a href="#hw-limits">What is not emulated</a></li>
             <li><a href="#hw-sources">Sources</a></li>
           </ol>
@@ -70,8 +74,9 @@
       <li><b>Terminal:</b> the RS-232 terminal on the 2SIO's port 0, and the paper tape reader.</li>
       <li><b>Pinout:</b> the 8080 on the CPU board, live.</li>
       <li><b>Program:</b> 8080 Bench's assembler and loader, a quicker way into memory than the switches.</li>
-      <li><b>88-2SIO:</b> both ports' control and status registers, and a log of input and output.</li>
-      <li><b>Disassembly</b> and</li>
+      <li><b>ROM board and cassette:</b> the PROM sockets and the 88-ACR's tape deck.</li>
+      <li><b>Serial ports:</b> the 2SIO's and the ACR's registers, and a log of input and output.</li>
+      <li><b>Disassembly:</b> as in 8080 Bench.</li>
       <li><b>Memory:</b> as in 8080 Bench.</li>
       <li><b>Registers.</b></li>
       <li><b>Bus timing:</b> the machine cycles of the current instruction, including the ones the front panel jams.</li>
@@ -136,12 +141,40 @@
     </ol>
     <p>To load a MITS tape, toggle in the 2SIO bootstrap loader from the software manual, set the sense switches it asks for, RUN, then read the tape. The loaders and tapes are not included.</p>
 
-    <h3 id="sio">The 88-2SIO panel</h3>
+    <h3 id="romtape">ROM board and cassette</h3>
+    <figure class="fig">
+      <a href="img/romtape.png"><img src="img/romtape.png" width="720" alt="The ROM board and cassette panel with its controls numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>Board:</b> none, the 88-PMC (eight 1702A PROMs of 256 bytes: 2K), or an EPROM board of eight 2716s (2K each: 16K). The 2716 board is not a MITS product; MITS's ROM BASIC came as eight 2K ROMs for C000h–FFFFh, and a board of 2716s is how a clone holds them.</li>
+      <li><b>at:</b> the board's start address, in steps of its size (2K or 16K).</li>
+      <li><b>waits:</b> the 88-PMC's wait circuit: 0 to 3 wait states on every read of the board. One suits a 1702A.</li>
+      <li><b>Load ROM files…:</b> Intel HEX files go where their addresses say, across sockets; a binary image goes from the start of the board.</li>
+      <li><b>Sockets:</b> each socket's addresses and what it holds. Load… beside a socket puts a binary image there; Remove empties it. Your browser keeps the ROMs you load; they are not part of the page.</li>
+      <li><b>Load tape…:</b> a recording (WAV, MP3 and other sound files) is demodulated as the ACR's modem would; a byte image (<code>.tap</code>, <code>.bin</code>) becomes a 300-baud tape with a second of leader.</li>
+      <li><b>Play, Stop, Rewind.</b> Start the program that reads the tape first, then press Play.</li>
+      <li><b>Record:</b> catches every byte the program writes to the ACR (port 7) until you press it again.</li>
+      <li><b>Save recording (.wav)</b> and <b>Save bytes (.tap):</b> the recording as sound you can play into a real Altair, or as the bytes.</li>
+      <li><b>Tape counter:</b> the tape's name, whether it is playing, and the position in bytes and seconds.</li>
+    </ol>
+
+    <h3 id="software">Running MITS software</h3>
+    <p>The ROMs and tapes are not included; these are the settings that work with the ROM images the original machines used. Memory boards are set in the System panel.</p>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Software</th><th>Set up</th><th>Start</th></tr>
+      <tr><td>Altair ROM BASIC 4.1 (16K, eight 2K ROMs)</td><td>EPROM board of 2716s at C000h; load the Intel HEX of all eight ROMs. Memory: 48K (three 16K boards)</td><td>Sense switches down (00h: the 2SIO with 2 stop bits). EXAMINE C000h, RUN. Press Enter at MEMORY SIZE?, answer O at LINEPRINTER?</td></tr>
+      <tr><td>Turnkey monitor (TURMON, 256 bytes at FD00h)</td><td>88-PMC at F800h (it goes in socket F). Memory: 62 1K boards, up to F7FFh: the monitor keeps its stack just below F800h</td><td>EXAMINE FD00h, RUN. It prompts with a full stop; its commands are M (memory), D (dump) and J (jump), with addresses in octal</td></tr>
+      <tr><td>VTL-2 (1K at F800h)</td><td>88-PMC at F800h (sockets A–D)</td><td>Sense switch A11 up (08h) for the 2SIO. EXAMINE F800h, RUN: it answers OK</td></tr>
+      <tr><td>A RAM program in Intel HEX</td><td>The Program panel's Hex tab, or Import file…</td><td>Load, then RUN (the CPU is left stopped at the load address)</td></tr>
+    </table></div>
+    <p>The disk boot loaders (DBL, MDBL at FF00h) need the 88-DCDD disk controller, which is not emulated.</p>
+
+    <h3 id="sio">The serial ports panel</h3>
     <figure class="fig">
       <img src="img/sio.png" width="468" alt="The 88-2SIO panel showing both ports and the I/O log">
     </figure>
     <ol class="keyed">
-      <li><b>Ports:</b> for each port, what it is connected to and its baud jumper, the control register decoded (clock divide, word format, interrupt enables, or master reset) and the status bits that are set.</li>
+      <li><b>Ports:</b> for each 2SIO port, what it is connected to and its baud jumper, the control register decoded (clock divide, word format, interrupt enables, or master reset) and the status bits that are set; then the ACR's UART and its status.</li>
       <li><b>Log:</b> recent inputs and outputs with their T-state; status reads are left out, since programs poll them all the time.</li>
     </ol>
 
@@ -153,6 +186,7 @@
       <li><b>Memory boards:</b> 88-1MCS 1K static boards, each with a write protect circuit, or 88-16MCS 16K static boards, which have none.</li>
       <li><b>Fitted:</b> how many, from <code>0000h</code> up. The default is eight 1K boards (8K).</li>
       <li><b>2SIO baud rates:</b> the jumpers for port 0 and port 1: 110, 150, 300, 1200, 1800, 2400, 4800 or 9600.</li>
+      <li><b>ACR interrupts:</b> ties the ACR's interrupt to the bus's interrupt line.</li>
       <li><b>Interrupt jumper:</b> ties the 2SIO's IRQ to the bus's interrupt line.</li>
       <li><b>Data bus during INTA:</b> <code>FFh</code>, RST 7, since nothing drives the bus during an interrupt acknowledge without a vectored interrupt board.</li>
     </ol>
@@ -169,6 +203,8 @@
       <tr><td>Memory</td><td>88-1MCS 1K boards (write protect) or 88-16MCS 16K boards from <code>0000h</code>; above the last board, reads give <code>FFh</code> and writes are lost</td></tr>
       <tr><td>Display/Control board</td><td>The front panel: lights, switches, PRDY, the jammed instructions and the sense switches at port <code>377Q</code></td></tr>
       <tr><td>88-2SIO</td><td>Two 6850 ACIAs at <code>20Q</code>–<code>23Q</code> (<code>10h</code>–<code>13h</code>): port 0 to the terminal, port 1 not connected</td></tr>
+      <tr><td>88-ACR</td><td>An 88-SIO board's UART at ports 6 and 7, and the modem board: the cassette</td></tr>
+      <tr><td>ROM board</td><td>The 88-PMC (eight 1702A, 2K) or an EPROM board of eight 2716s (16K)</td></tr>
       <tr><td>Other ports</td><td>Read <code>FFh</code>; writes are lost</td></tr>
     </table></div>
 
@@ -203,9 +239,25 @@
       <li><b>Interrupts:</b> with the jumper in, IRQ (a received character with the receive interrupt enabled, or an empty transmitter with the transmit interrupt enabled) raises INT; the CPU, if INTE is set, runs RST 7 from the floating bus.</li>
     </ul>
 
+    <h3 id="hw-acr">The 88-ACR cassette interface</h3>
+    <ul class="features">
+      <li><b>The UART:</b> on an 88-SIO board at ports 6 (status and control) and 7 (data), wired as MITS specified for the ACR: 300 baud, 8 data bits, 1 stop bit, no parity.</li>
+      <li><b>Status (port 6):</b> bit 0 low means a byte has come in; bit 7 low means the transmitter is free; bit 4 is overrun, bit 3 framing error, bit 2 parity error. Bits 1, 5 and 6 are not driven by the board and read 1 from the pull-ups, so an idle ACR reads <code>63h</code>.</li>
+      <li><b>Control (port 6):</b> bit 0 enables the input interrupt, bit 1 the output interrupt.</li>
+      <li><b>The modem:</b> the 2 MHz clock divided by 104 or 135, then by 8: 2400 Hz for a 1 (also the idle tone) and 1850 Hz for a 0. Playing back, a phase-locked loop between the two gives the bits; the emulator measures the energy at each tone over a third of a bit and takes the stronger, and treats silence as idle.</li>
+      <li><b>Timing:</b> a byte takes 10 bits at 300 baud, 1/30 s. A tape runs at its own speed: a byte the program has not read before the next one arrives is lost, and the overrun bit is set, as on the real interface.</li>
+    </ul>
+
+    <h3 id="hw-rom">The ROM board</h3>
+    <ul class="features">
+      <li><b>88-PMC:</b> eight sockets, A to H, for 1702 or 1702A PROMs of 256 bytes. The board's start is set in 2K steps by switches on A15–A11, and A10–A8 select the socket. Its wait circuit adds 0 to 3 wait states to every read of the board, by pulling XRDY low, so the READY pin on the pinout goes low for them.</li>
+      <li><b>EPROM board:</b> eight 2716s of 2K, 16K in all, in 16K steps, with no wait states.</li>
+      <li><b>Both:</b> an empty socket reads <code>FFh</code>; writes to the board are ignored. If RAM boards reach into the board's addresses, the ROM answers there (the panel warns).</li>
+    </ul>
+
     <h3 id="hw-limits">What is not emulated</h3>
     <ul class="features">
-      <li>Other boards: the 88-ACR cassette interface, the 88-PMC PROM board, the 88-VI vectored interrupt board and the disk controller. Port 1 of the 2SIO has nothing attached.</li>
+      <li>Other boards: the 88-DCDD disk controller (so the disk boot loaders do nothing useful), the 88-VI vectored interrupt board, and the single-port 88-SIO for a terminal. Port 1 of the 2SIO has nothing attached.</li>
       <li>MITS software: Altair BASIC, the loaders and the tapes are not included.</li>
       <li>The 8800b's extra switches (accumulator display and load, input and output, slow).</li>
       <li>EXAMINE and DEPOSIT when SINGLE STEP has stopped the CPU in the middle of an instruction: the real panel would feed its bytes to the wrong cycles; the emulator asks you to step to a fetch first.</li>
@@ -217,6 +269,8 @@
       <li>MITS, <a href="https://vtda.org/docs/computing/MITS/MITS_Altair8800TheoryOperation_1975.pdf">Altair 8800 Theory of Operation</a> (1975): the CPU board's status latch, the Display/Control board's STOP, SINGLE STEP, EXAMINE and DEPOSIT circuits, the memory board's protect flip-flop and the sense switches.</li>
       <li>MITS, Altair 8800 Operator's Manual: the front panel's switches and lights.</li>
       <li>MITS, 88-2SIO documentation (March 1977): addresses, control and status registers, baud rates and the interrupt options.</li>
+      <li>MITS, 88-ACR Audio Cassette Interface documentation (updated June 1976): the 88-SIO's status word, the UART options and the modem's frequencies.</li>
+      <li>MITS, 88-PMC PROM Memory Card documentation (April 1977): the sockets, address selection and wait circuit.</li>
       <li>MITS, Altair 8800b documentation (April 1977), for the later panel's description.</li>
       <li>Altair Clone forum: owners' reports that after STOP and RESET the lit lights are WAIT, MEMR, M1 and WO.</li>
     </ul>

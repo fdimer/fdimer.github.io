@@ -22,10 +22,15 @@ chk(await S.mark(p,[['#atCaps',1,'l',-14,0],['#atClear',2,'b',0,4],['#atTape',3,
 await S.snap(p,out+'terminal.png',await S.clip(p,['#atTerm'],40).then(c=>({...c,y:c.y-60,height:c.height+130})));
 // 4 the 2SIO panel and the System panel
 chk(await S.mark(p,[['#sio2',1,'l',-16,-80],['#iolog',2,'tr',-6,14]]));
-await S.snap(p,out+'sio.png',await S.clip(p,['panel:88-2sio']));
-chk(await S.mark(p,[['#memKind',1,'l',-12,0],['#memCount',2,'l',-12,0],['#baud0',3,'l',-12,0],['#intJ',4,'l',-12,0],['#intVec',5,'l',-12,0]]));
+await S.snap(p,out+'sio.png',await S.clip(p,['panel:serial ports']));
+chk(await S.mark(p,[['#memKind',1,'l',-12,0],['#memCount',2,'l',-12,0],['#baud0',3,'l',-12,0],['#acrJ',4,'l',-12,0],['#intJ',5,'l',-12,0],['#intVec',6,'l',-12,0]]));
 await S.snap(p,out+'system.png',await S.clip(p,['#pSystem']));
+// 6 ROM board and cassette: an empty 88-PMC and a tape of plain text bytes (no ROMs in the pictures)
+{const f=require('path').join(require('os').tmpdir(),'altair-demo.tap');require('fs').writeFileSync(f,Buffer.from('ALTAIR 8800 CASSETTE TEST '.repeat(20)));
+await p.setInputFiles('#tapeFile',f);await p.waitForTimeout(400);}
+chk(await S.mark(p,[['#romKind',1,'t',0,-12],['#romBase',2,'t',0,-12],['#romWaits',3,'t',0,-12],['#romLoad',4,'l',-14,0],['#romSockets',5,'tl',-14,10],['#tapeLoad',6,'l',-14,0],['#tapePlay',7,'t',0,-12],['#tapeRec',8,'l',-14,0],['#tapeSaveWav',9,'t',0,-12],['#tapeInfo',10,'l',-14,0]]));
+await S.snap(p,out+'romtape.png',await S.clip(p,['#romTape']));
 // 5 overview
-chk(await S.mark(p,[['#altPanel',1,'tl',10,10],['panel:terminal',2],['panel:pinout',3],['panel:program',4],['panel:88-2sio',5],['panel:disassembly',6],['panel:memory',7],['#pRegs',8],['#pTiming',9],['#pSystem',10]]));
+chk(await S.mark(p,[['#altPanel',1,'tl',10,10],['panel:terminal',2],['panel:pinout',3],['panel:program',4],['#romTape',5],['panel:serial ports',6],['panel:disassembly',7],['panel:memory',8],['#pRegs',9],['#pTiming',10],['#pSystem',11]]));
 await S.snap(p,out+'overview.png',{x:0,y:0,width:1440,height:await p.evaluate(()=>document.documentElement.scrollHeight)});
 await b.close()})();
