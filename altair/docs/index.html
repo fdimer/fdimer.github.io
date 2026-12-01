@@ -164,7 +164,7 @@
       <tr><th>Software</th><th>Set up</th><th>Start</th></tr>
       <tr><td>Altair ROM BASIC 4.1 (16K, eight 2K ROMs)</td><td>EPROM board of 2716s at C000h; load the Intel HEX of all eight ROMs. Memory: 48K (three 16K boards)</td><td>Sense switches down (00h: the 2SIO with 2 stop bits). EXAMINE C000h, RUN. Press Enter at MEMORY SIZE?, answer O at LINEPRINTER?</td></tr>
       <tr><td>Turnkey monitor (TURMON, 256 bytes at FD00h)</td><td>88-PMC at F800h (it goes in socket F). Memory: 62 1K boards, up to F7FFh: the monitor keeps its stack just below F800h</td><td>EXAMINE FD00h, RUN. It prompts with a full stop; its commands are M (memory), D (dump) and J (jump), with addresses in octal</td></tr>
-      <tr><td>VTL-2 (1K at F800h)</td><td>88-PMC at F800h (sockets A–D)</td><td>Sense switch A11 up (08h) for the 2SIO. EXAMINE F800h, RUN: it answers OK</td></tr>
+      <tr><td>VTL-2 (Very Tiny Language, 768 bytes at F800h)</td><td>88-PMC at F800h (sockets A–D). Memory: 62 1K boards, as the manual's example</td><td>EXAMINE F800h; sense switch A11 up (08h) for a terminal on 2SIO port 0, the others down; RUN: it answers OK. Then type <code>*=1024*62</code> (the memory size) and <code>&amp;=320</code> (an empty program) before entering lines; <code>#=10</code> runs from line 10. The manual's factorial example runs as printed</td></tr>
       <tr><td>A RAM program in Intel HEX</td><td>The Program panel's Hex tab, or Import file…</td><td>Load, then RUN (the CPU is left stopped at the load address)</td></tr>
     </table></div>
     <p>The disk boot loaders (DBL, MDBL at FF00h) need the 88-DCDD disk controller, which is not emulated.</p>
@@ -271,6 +271,7 @@
       <li>MITS, 88-2SIO documentation (March 1977): addresses, control and status registers, baud rates and the interrupt options.</li>
       <li>MITS, 88-ACR Audio Cassette Interface documentation (updated June 1976): the 88-SIO's status word, the UART options and the modem's frequencies.</li>
       <li>MITS, 88-PMC PROM Memory Card documentation (April 1977): the sockets, address selection and wait circuit.</li>
+      <li>Gary Shannon and Frank McCoy, VTL-2 manual for the Altair 8800 (1976–77): starting VTL-2 from the front panel and its sense switch setting.</li>
       <li>MITS, Altair 8800b documentation (April 1977), for the later panel's description.</li>
       <li>Altair Clone forum: owners' reports that after STOP and RESET the lit lights are WAIT, MEMR, M1 and WO.</li>
     </ul>
