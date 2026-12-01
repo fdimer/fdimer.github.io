@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Altair 8800 documentation</title>
+  <meta name="description" content="User guide and hardware reference for the Altair 8800 emulator built on 8080 Bench: the front panel, the terminal and the 88-2SIO.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../">&larr; Altair 8800</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">&gt; HELP "ALTAIR"</p>
+      <h1>Altair 8800 documentation</h1>
+      <p class="lead">How to use the emulated MITS Altair 8800: the front panel, the terminal and the 88-2SIO, and how the panel works the CPU underneath. The pinout, disassembly, memory and debugging panels are 8080 Bench's, described in the <a href="../../8080-bench/docs/">8080 Bench documentation</a>. The numbers in each list match the numbered markers on the screenshot above it.</p>
+    </header>
+
+    <a class="button" href="../app/">Open the emulator</a>
+
+    <nav class="toc" aria-label="Contents" style="margin-top:24px">
+      <b>Contents</b>
+      <ol>
+        <li><a href="#guide">User guide</a>
+          <ol>
+            <li><a href="#start">Quick start</a></li>
+            <li><a href="#page">The page</a></li>
+            <li><a href="#panel">The front panel</a></li>
+            <li><a href="#program">Toggling in a program</a></li>
+            <li><a href="#examine">Watching EXAMINE on the bus</a></li>
+            <li><a href="#terminal">The terminal and paper tape</a></li>
+            <li><a href="#sio">The 88-2SIO panel</a></li>
+            <li><a href="#system">System settings</a></li>
+            <li><a href="#tools">The bench's tools</a></li>
+          </ol>
+        </li>
+        <li><a href="#hardware">Hardware reference</a>
+          <ol>
+            <li><a href="#hw-machine">The machine</a></li>
+            <li><a href="#hw-panel">How the front panel works the CPU</a></li>
+            <li><a href="#hw-lights">What the lights show</a></li>
+            <li><a href="#hw-sio">The 88-2SIO</a></li>
+            <li><a href="#hw-limits">What is not emulated</a></li>
+            <li><a href="#hw-sources">Sources</a></li>
+          </ol>
+        </li>
+      </ol>
+    </nav>
+
+    <h2 id="guide">User guide</h2>
+
+    <h3 id="start">Quick start</h3>
+    <p>The page opens with the clock running and the machine stopped at <code>0000h</code>, where an echo program is already loaded: WAIT, MEMR, M1 and WO are lit, as on a real Altair after STOP and RESET.</p>
+    <ol>
+      <li>Click the lower half of the <b>STOP/RUN</b> switch to RUN.</li>
+      <li>Click the terminal and type: every key comes back in capitals.</li>
+      <li>Click the upper half of STOP/RUN to stop, then <b>SINGLE STEP</b> to go one machine cycle at a time and watch the lights.</li>
+    </ol>
+
+    <h3 id="page">The page</h3>
+    <figure class="fig">
+      <a href="img/overview.png"><img src="img/overview.png" width="720" alt="The whole Altair page with its areas numbered"></a>
+      <figcaption>The whole page. Select the picture to see it full size.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>Front panel:</b> the Altair's lights and switches, with a hex readout underneath.</li>
+      <li><b>Terminal:</b> the RS-232 terminal on the 2SIO's port 0, and the paper tape reader.</li>
+      <li><b>Pinout:</b> the 8080 on the CPU board, live.</li>
+      <li><b>Program:</b> 8080 Bench's assembler and loader, a quicker way into memory than the switches.</li>
+      <li><b>88-2SIO:</b> both ports' control and status registers, and a log of input and output.</li>
+      <li><b>Disassembly</b> and</li>
+      <li><b>Memory:</b> as in 8080 Bench.</li>
+      <li><b>Registers.</b></li>
+      <li><b>Bus timing:</b> the machine cycles of the current instruction, including the ones the front panel jams.</li>
+      <li><b>System:</b> memory boards, the 2SIO's baud jumpers and the interrupt jumper.</li>
+    </ol>
+    <p>The toolbar's <b>Run</b>, <b>Clock</b> and <b>Step</b> buttons work the clock, as on a powered-up Altair whose crystal never stops; the front panel's STOP and RUN work the CPU's READY line. <b>Speed</b> sets the clock: 2 MHz, the Altair's own rate, by default, or full speed, or the bench's slow rates for watching the pins. Pause the clock to freeze everything for debugging; while it is paused, the front panel switches set up their action, and it happens as soon as the clock runs (press <b>Clock 1 T-state</b> to watch it cycle by cycle).</p>
+
+    <h3 id="panel">The front panel</h3>
+    <figure class="fig">
+      <a href="img/panel.png"><img src="img/panel.png" width="720" alt="The Altair front panel with its lights and switches numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>Status lights:</b> INTE (interrupts enabled) and PROT (the memory board on the address bus is protected), then the eight bits of the status latch: MEMR, INP, M1, OUT, HLTA, STACK, WO and INT. WO follows the latched /WO bit, so it is lit when the cycle does <i>not</i> write.</li>
+      <li><b>Data lights D7–D0:</b> the data-in bus.</li>
+      <li><b>WAIT and HLDA:</b> the CPU is waiting (stopped, or halted), or has given the bus to another device.</li>
+      <li><b>Address lights A15–A0.</b> The lights and switches are grouped in threes from the right, for octal, as on the panel.</li>
+      <li><b>Sense switches</b> A15–A8: a program reads them with <code>IN 377Q</code> (<code>IN 0FFH</code>).</li>
+      <li><b>Address and data switches</b> A7–A0: click a switch to flip it up (1) or down (0).</li>
+      <li><b>POWER:</b> off stops everything and darkens the panel. On brings the machine up stopped at <code>0000h</code> with random values in memory and the registers, as static RAM comes up.</li>
+      <li><b>STOP/RUN:</b> click the upper half to STOP (the CPU stops on its next instruction fetch) and the lower half to RUN.</li>
+      <li><b>SINGLE STEP:</b> one machine cycle at a time.</li>
+      <li><b>EXAMINE / EXAMINE NEXT:</b> EXAMINE goes to the address on the switches and shows the byte there; EXAMINE NEXT goes to the next address.</li>
+      <li><b>DEPOSIT / DEPOSIT NEXT:</b> DEPOSIT stores switches A7–A0 at the address on the lights; DEPOSIT NEXT moves to the next address first.</li>
+      <li><b>RESET / CLR:</b> RESET clears the program counter and disables interrupts, running or stopped. CLR sends the bus's external clear, which nothing in this machine uses.</li>
+      <li><b>PROTECT / UNPROTECT:</b> sets or clears the write protect of the memory board the address lights point at. The AUX switches are not connected.</li>
+      <li><b>Hex display:</b> what the hex display planned for the Altair clone would show: the address, the data and the status names while WAIT or HLTA is lit, and RUN otherwise.</li>
+      <li><b>Readout:</b> the address and data in hex, the switches in hex (sense and data halves), and what the last switch did.</li>
+    </ol>
+    <p>The control switches are momentary: click the upper half for the upper label and the lower half for the lower one; with the keyboard, focus a switch and press the up or down arrow. Every switch but STOP/RUN, RESET and POWER works only while the machine is stopped. EXAMINE and DEPOSIT also need the CPU stopped on an instruction fetch (M1 lit): after SINGLE STEP has stopped it in the middle of an instruction, step until M1 lights.</p>
+    <p>While the machine runs, each light glows by the share of the time it is on, as the eye averages a real panel, so a program that keeps an address on the bus most of the time shows it in the address lights.</p>
+
+    <h3 id="program">Toggling in a program</h3>
+    <p>The classic way to load a program, exactly as on the real machine:</p>
+    <ol>
+      <li>STOP, then RESET: the lights show address <code>0000h</code>.</li>
+      <li>Set the first byte on switches A7–A0 and click DEPOSIT.</li>
+      <li>Set the next byte and click DEPOSIT NEXT; repeat for the rest.</li>
+      <li>RESET (or set the start address on the switches and EXAMINE), then RUN.</li>
+    </ol>
+    <p>To check what you entered, EXAMINE the start address and step through it with EXAMINE NEXT, reading the data lights. The Program panel loads longer programs in one go: after loading, the CPU is stopped at the load address, ready for RUN.</p>
+
+    <h3 id="examine">Watching EXAMINE on the bus</h3>
+    <figure class="fig">
+      <img src="img/examine.png" width="308" alt="The Bus timing panel showing the JMP that EXAMINE jams onto the data bus">
+    </figure>
+    <ol class="keyed">
+      <li><b>The jammed instruction:</b> after EXAMINE, the bus timing panel shows what the front panel made the CPU do.</li>
+      <li><b>The cycles:</b> an instruction fetch that reads C3h (JMP) from the panel instead of memory, then two memory reads that take the switches' low and high bytes. The CPU then fetches from the new address, and the panel stops it there.</li>
+    </ol>
+
+    <h3 id="terminal">The terminal and paper tape</h3>
+    <figure class="fig">
+      <a href="img/terminal.png"><img src="img/terminal.png" width="720" alt="The terminal with its controls numbered"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>Capitals:</b> sends letters as capitals, as the terminals of the time did; Altair BASIC wants upper case.</li>
+      <li><b>Clear screen.</b></li>
+      <li><b>Read paper tape…:</b> choose a tape image; its bytes go into port 0 one at a time as the program reads them, at the baud rate, as a Teletype's reader did. <b>Stop the tape</b> appears while it is reading.</li>
+      <li><b>The screen:</b> 80 columns. Click it and type: Enter sends CR, Backspace BS, Escape ESC, Delete RUBOUT (7Fh), and Ctrl with a letter sends that control code (Ctrl+J is a line feed). Bit 7 of what the program sends is cleared on screen, as a 7-bit terminal shows it.</li>
+      <li><b>Text to send:</b> paste a program or a reply here.</li>
+      <li><b>Send:</b> sends the text, each line ending in CR, a character at a time as the 2SIO takes them.</li>
+    </ol>
+    <p>To load a MITS tape, toggle in the 2SIO bootstrap loader from the software manual, set the sense switches it asks for, RUN, then read the tape. The loaders and tapes are not included.</p>
+
+    <h3 id="sio">The 88-2SIO panel</h3>
+    <figure class="fig">
+      <img src="img/sio.png" width="468" alt="The 88-2SIO panel showing both ports and the I/O log">
+    </figure>
+    <ol class="keyed">
+      <li><b>Ports:</b> for each port, what it is connected to and its baud jumper, the control register decoded (clock divide, word format, interrupt enables, or master reset) and the status bits that are set.</li>
+      <li><b>Log:</b> recent inputs and outputs with their T-state; status reads are left out, since programs poll them all the time.</li>
+    </ol>
+
+    <h3 id="system">System settings</h3>
+    <figure class="fig">
+      <img src="img/system.png" width="308" alt="The System panel with its settings numbered">
+    </figure>
+    <ol class="keyed">
+      <li><b>Memory boards:</b> 88-1MCS 1K static boards, each with a write protect circuit, or 88-16MCS 16K static boards, which have none.</li>
+      <li><b>Fitted:</b> how many, from <code>0000h</code> up. The default is eight 1K boards (8K).</li>
+      <li><b>2SIO baud rates:</b> the jumpers for port 0 and port 1: 110, 150, 300, 1200, 1800, 2400, 4800 or 9600.</li>
+      <li><b>Interrupt jumper:</b> ties the 2SIO's IRQ to the bus's interrupt line.</li>
+      <li><b>Data bus during INTA:</b> <code>FFh</code>, RST 7, since nothing drives the bus during an interrupt acknowledge without a vectored interrupt board.</li>
+    </ol>
+
+    <h3 id="tools">The bench's tools</h3>
+    <p>The pinout, bus timing, disassembly, memory, memory bitmap, registers and debug panels work as in 8080 Bench, with breakpoints and stops, pin faults and memory dumps: see the <a href="../../8080-bench/docs/">8080 Bench documentation</a>. The READY pin on the pinout shows what the CPU sees: the front panel's PRDY and the READY input you can click, both of which must be high.</p>
+
+    <h2 id="hardware">Hardware reference</h2>
+
+    <h3 id="hw-machine">The machine</h3>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Part</th><th>As emulated</th></tr>
+      <tr><td>CPU board</td><td>An 8080A at 2 MHz. The 8212 at IC K latches the status byte when SYNC and φ1 coincide and holds it for the rest of the machine cycle. Pull-ups on the data-in bus make it read <code>FFh</code> when nothing drives it</td></tr>
+      <tr><td>Memory</td><td>88-1MCS 1K boards (write protect) or 88-16MCS 16K boards from <code>0000h</code>; above the last board, reads give <code>FFh</code> and writes are lost</td></tr>
+      <tr><td>Display/Control board</td><td>The front panel: lights, switches, PRDY, the jammed instructions and the sense switches at port <code>377Q</code></td></tr>
+      <tr><td>88-2SIO</td><td>Two 6850 ACIAs at <code>20Q</code>–<code>23Q</code> (<code>10h</code>–<code>13h</code>): port 0 to the terminal, port 1 not connected</td></tr>
+      <tr><td>Other ports</td><td>Read <code>FFh</code>; writes are lost</td></tr>
+    </table></div>
+
+    <h3 id="hw-panel">How the front panel works the CPU</h3>
+    <p>The panel has no access to memory of its own: it works through the CPU's READY input (PRDY on the bus) and by forcing instructions onto the data bus. This follows the Display/Control board in the 1975 Theory of Operation.</p>
+    <ul class="features">
+      <li><b>STOP:</b> sets a flip-flop that pulls PRDY low when PSYNC comes with status bit D5 (M1): the instruction in progress finishes, and the CPU waits in the next instruction fetch with WAIT lit and the fetch on the lights.</li>
+      <li><b>RUN:</b> holds PRDY high.</li>
+      <li><b>SINGLE STEP:</b> sets the SGL STP flip-flop, which lets PRDY high until the next PSYNC resets it: one machine cycle, after which the CPU waits in the next one, whatever kind it is. The Operator's Manual says one instruction; the circuit, and the emulator, step a machine cycle.</li>
+      <li><b>EXAMINE:</b> a 2-bit counter steps through four states: the JMP opcode (<code>303Q</code>) onto the data lines, switches A0–A7, switches A8–A15, then PRDY low. The CPU jumps to the address on the switches and stops on the fetch there, so the lights show that address and the byte in memory.</li>
+      <li><b>EXAMINE NEXT:</b> the same with a NOP, which moves the program counter on by one.</li>
+      <li><b>DEPOSIT:</b> pulses MWRITE with switches A0–A7 on the data lines, storing them at the address on the bus. DEPOSIT NEXT is EXAMINE NEXT, then DEPOSIT.</li>
+      <li><b>PROTECT and UNPROTECT:</b> set and clear a flip-flop on the memory board that is addressed; while it is set, MWRITE cannot reach the board's memory. The board returns the state on the PS line, which lights PROT.</li>
+      <li><b>RESET:</b> clears the program counter and the interrupt enable. It is the one control switch that works while the machine runs (POWER and RUN aside).</li>
+    </ul>
+    <p>The emulator shows the stopped fetch before the instruction runs, so EXAMINE's jammed bytes and DEPOSIT's new byte are what the CPU then reads, as on the hardware.</p>
+
+    <h3 id="hw-lights">What the lights show</h3>
+    <ul class="features">
+      <li><b>Status:</b> the latched status byte of the machine cycle in progress. The WO light is driven by the /WO bit as latched, so it is lit when the cycle reads: after STOP and RESET the lit status lights are MEMR, M1 and WO, with WAIT, which is what owners of real machines report.</li>
+      <li><b>Data:</b> the data-in bus: the byte memory or a port drives during a read, and <code>FFh</code> from the pull-ups otherwise, during writes, during T1 and while the bus is idle.</li>
+      <li><b>Address:</b> the address bus; it floats (all lights out) in the halt state and while HLDA is lit.</li>
+      <li><b>While running:</b> each light's brightness is the share of T-states it was on since the screen last updated, shown on a square-root scale since the eye sees a dim duty cycle brighter than it is.</li>
+    </ul>
+
+    <h3 id="hw-sio">The 88-2SIO</h3>
+    <ul class="features">
+      <li><b>Registers:</b> each port has a control register (write, even address) and a status register (read, even address), and a data register at the odd address. Control bits 1–0 set the clock divide (÷1, ÷16, ÷64) or master reset (11); bits 4–2 the word: 7 or 8 data bits, parity, 1 or 2 stop bits; bits 6–5 the transmit interrupt; bit 7 the receive interrupt.</li>
+      <li><b>Status:</b> bit 0 RDRF (a character waits), 1 TDRE (the transmitter takes another), 2 DCD, 3 CTS, 4 FE, 5 OVRN, 6 PE, 7 IRQ. DCD and CTS read 0, as from a terminal holding both active. After power-up and after master reset the status is 0 until a control word without 11 in bits 1–0 is written.</li>
+      <li><b>Timing:</b> the ACIA's clock is 16 times the jumpered baud rate, so ÷16 runs at that rate and ÷64 at a quarter of it. A character takes its start, data, parity and stop bits at that rate, counted in CPU T-states: at 110 baud with 8 data and 2 stop bits, one character is 0.1 s.</li>
+      <li><b>Receiving:</b> the terminal's keys and a paper tape wait in a queue and enter the receive register one character time apart, while the program has read the last one.</li>
+      <li><b>Interrupts:</b> with the jumper in, IRQ (a received character with the receive interrupt enabled, or an empty transmitter with the transmit interrupt enabled) raises INT; the CPU, if INTE is set, runs RST 7 from the floating bus.</li>
+    </ul>
+
+    <h3 id="hw-limits">What is not emulated</h3>
+    <ul class="features">
+      <li>Other boards: the 88-ACR cassette interface, the 88-PMC PROM board, the 88-VI vectored interrupt board and the disk controller. Port 1 of the 2SIO has nothing attached.</li>
+      <li>MITS software: Altair BASIC, the loaders and the tapes are not included.</li>
+      <li>The 8800b's extra switches (accumulator display and load, input and output, slow).</li>
+      <li>EXAMINE and DEPOSIT when SINGLE STEP has stopped the CPU in the middle of an instruction: the real panel would feed its bytes to the wrong cycles; the emulator asks you to step to a fetch first.</li>
+      <li>The parity, framing and carrier status bits of the 2SIO, and break.</li>
+    </ul>
+
+    <h3 id="hw-sources">Sources</h3>
+    <ul class="features">
+      <li>MITS, <a href="https://vtda.org/docs/computing/MITS/MITS_Altair8800TheoryOperation_1975.pdf">Altair 8800 Theory of Operation</a> (1975): the CPU board's status latch, the Display/Control board's STOP, SINGLE STEP, EXAMINE and DEPOSIT circuits, the memory board's protect flip-flop and the sense switches.</li>
+      <li>MITS, Altair 8800 Operator's Manual: the front panel's switches and lights.</li>
+      <li>MITS, 88-2SIO documentation (March 1977): addresses, control and status registers, baud rates and the interrupt options.</li>
+      <li>MITS, Altair 8800b documentation (April 1977), for the later panel's description.</li>
+      <li>Altair Clone forum: owners' reports that after STOP and RESET the lit lights are WAIT, MEMR, M1 and WO.</li>
+    </ul>
+
+    <footer><a href="../">&larr; Back to Altair 8800</a> · <a href="../../emulators/">Emulators</a> · <a href="../../">All projects</a></footer>
+  </main>
+</body>
+</html>

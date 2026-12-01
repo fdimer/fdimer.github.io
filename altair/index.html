@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Altair 8800</title>
+  <meta name="description" content="A MITS Altair 8800 emulator built on 8080 Bench from the original Theory of Operation: the front panel, the 88-2SIO and a terminal. Runs in your browser.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../emulators/">&larr; Emulators</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">&gt; LOAD "ALTAIR"</p>
+      <h1>Altair 8800</h1>
+      <p class="lead">The MITS Altair 8800 of 1975, built on <a href="../8080-bench/">8080 Bench</a> from its Theory of Operation: the front panel works the CPU exactly as the Display/Control board does, so you can watch every switch at work on the bus. Made as a reference for building a real Altair clone.</p>
+    </header>
+
+    <a class="button" href="app/">Open the emulator</a>
+    <a class="button secondary" href="docs/">Documentation</a>
+
+    <h2>Features</h2>
+    <ul class="features">
+      <li><b>Front panel:</b> all the lights and switches of the original 8800. STOP and SINGLE STEP work the CPU's READY line (single step runs one machine cycle, as the circuit does); EXAMINE and EXAMINE NEXT jam a JMP or a NOP onto the data bus; DEPOSIT, PROTECT, RESET and POWER</li>
+      <li><b>Lights:</b> the status latch and the data-in bus, as on the real panel, glowing by duty cycle while the machine runs</li>
+      <li><b>Sense switches:</b> A15–A8, read with <code>IN 377Q</code></li>
+      <li><b>Memory:</b> 88-1MCS 1K boards with write protect, or 88-16MCS 16K boards</li>
+      <li><b>88-2SIO:</b> two 6850 ACIAs at 10h–13h with jumpered baud rates and real character timing, a terminal on port 0, paper tape reading through it, and the optional interrupt jumper</li>
+      <li><b>Hex display:</b> a preview of the hex display planned for the clone, showing address, data and status whenever the machine is stopped</li>
+      <li><b>The bench underneath:</b> the 8080's pinout and bus timing, disassembly, memory, registers and breakpoints, at 2 MHz or full speed</li>
+    </ul>
+
+    <h2>Software</h2>
+    <p>An echo program is loaded at start-up. MITS software, such as Altair BASIC and its loaders, is not included: toggle in a loader from the manual and read your own tape image through the terminal.</p>
+
+    <h2>Source</h2>
+    <p>The <code>altair</code> branch of 8080 Bench.</p>
+    <a class="button secondary" href="https://github.com/fdimer/8080-bench/tree/altair">View on GitHub</a>
+
+    <h2>Licence</h2>
+    <p>Free for anyone to use non-commercially under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial License 1.0.0</a>.</p>
+
+    <footer><a href="../emulators/">&larr; Back to emulators</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>
