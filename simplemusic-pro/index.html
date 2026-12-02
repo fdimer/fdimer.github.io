@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex"> <!-- aWkward sn@ail pages hidden until the app is in the Microsoft Store -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SimpleMusic Pro</title>
+  <meta name="description" content="SimpleMusic Pro: a score maker. Turns a MIDI file into a printed score with a stack of staves (rhythm slashes, chord diagrams, the tune, words and TAB) and saves it as a PDF. Runs in your browser.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../awkward-snail/">&larr; aWkward sn@ail projects</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">&gt; LOAD "SCORE"</p>
+      <h1>SimpleMusic Pro</h1>
+      <p class="lead">A score maker. Open a MIDI file and it becomes a printed score set the way guitar and song books are: a stack of staves for each line, saved as a PDF. A sister app of <a href="../music-editor/">Simple Music Melody</a> and <a href="../music-rhythm/">Simple Music Rhythm</a>.</p>
+    </header>
+
+    <a class="button" href="app/">Open the score maker</a>
+
+    <p>This is a test version, still being built. It runs in your browser: the files you open stay on your computer, and nothing is sent anywhere. Save puts the score (with its MIDI file inside it) in your downloads.</p>
+
+    <h2>Features</h2>
+    <ul class="features">
+      <li><b>From a MIDI file:</b> choose the track with the tune; its notes, key, time and tempo set the score, and the song's words come along when the file has them</li>
+      <li><b>A stack of staves:</b> chord diagrams, a rhythm staff of strum slashes, the tune on five lines, its words, and TAB, each shown or not</li>
+      <li><b>Point and click:</b> point at a bar and shapes show its places, from the whole bar down to sixteenths; click one to put a strum, a note or a fret number there</li>
+      <li><b>Chords:</b> pick from a built-in set of diagrams, or type a name</li>
+      <li><b>TAB:</b> guitar, banjo or mandolin, in standard or your own tuning, with fret numbers written for the notes and a rhythm of its own</li>
+      <li><b>PDF:</b> the finished score, ready to print</li>
+    </ul>
+
+    <h2>Windows app</h2>
+    <p>SimpleMusic Pro is also a Windows app, in the making for the Microsoft Store.</p>
+
+    <h2>Source</h2>
+    <p>Written in C# (.NET 10): the same score code runs in the Windows app (WPF) and here in the browser (Blazor WebAssembly). The music symbols are from the open font Bravura. Built with Claude Code.</p>
+    <a class="button secondary" href="https://github.com/AwkwardSnail/SimpleMusicPro">View on GitHub</a>
+
+    <footer><a href="../awkward-snail/">&larr; Back to aWkward sn@ail projects</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>
