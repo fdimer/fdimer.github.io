@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TRS-80 Model I documentation</title>
+  <meta name="description" content="User guide and hardware reference for the TRS-80 Model I emulator built on Z80 Bench.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../">&larr; TRS-80 Model I</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">&gt; LIST</p>
+      <h1>TRS-80 Model I documentation</h1>
+      <p class="lead">How to use the emulator, and how the machine it models is put together. The numbers in each list match the numbered markers on the screenshot above it.</p>
+    </header>
+
+    <a class="button" href="../app/">Open the emulator</a>
+
+    <nav class="toc" aria-label="Contents" style="margin-top:24px">
+      <b>Contents</b>
+      <ol>
+        <li><a href="#guide">User guide</a>
+          <ol>
+            <li><a href="#start">Quick start</a></li>
+            <li><a href="#page">The page</a></li>
+            <li><a href="#screen">The screen and the keyboard</a></li>
+            <li><a href="#rom">The TRS-80 panel: ROM and RAM</a></li>
+            <li><a href="#video">The video circuit</a></li>
+            <li><a href="#memchips">Memory chips and faults</a></li>
+            <li><a href="#tools">The debugging tools</a></li>
+          </ol>
+        </li>
+        <li><a href="#hardware">Hardware reference</a>
+          <ol>
+            <li><a href="#hw-overview">The machine</a></li>
+            <li><a href="#hw-map">Memory map and address decoding</a></li>
+            <li><a href="#hw-ram">RAM</a></li>
+            <li><a href="#hw-kbd">Keyboard</a></li>
+            <li><a href="#hw-video">Video</a></li>
+            <li><a href="#hw-port">Port FFh</a></li>
+            <li><a href="#hw-limits">What is not emulated yet</a></li>
+          </ol>
+        </li>
+      </ol>
+    </nav>
+
+    <h2 id="guide">User guide</h2>
+    <p>The emulator is <a href="../../z80-bench/">Z80 Bench</a> with a Radio Shack TRS-80 Model I built around the CPU from the TRS-80 Micro Computer Technical Reference Handbook (catalogue number 26-2103, 1978) and its schematic. Everything Z80 Bench does still works here; this guide covers what the machine adds, and points to the <a href="../../z80-bench/docs/">Z80 Bench documentation</a> for the shared debugging tools.</p>
+
+    <h3 id="start">Quick start</h3>
+    <ol>
+      <li>In the <b>TRS-80</b> panel, press <b>Load ROM…</b> and choose your own ROM image: Level I is 4,096 bytes (or its two 2K chips, chosen one after the other), Level II 12,288 bytes. The ROMs are Tandy's and Microsoft's and are not included. Your browser keeps the ROM, so you only load it once; the Level I ROM is recognised by its CRC, 70D06DFF.</li>
+      <li>Press <b>Run</b>. Level I clears the screen and shows <code>READY</code> and the <code>&gt;</code> prompt.</li>
+      <li>Click the screen and type, for example <code>PRINT 2+2</code> and <kbd>Enter</kbd>. Or write a program in <b>Type into the TRS-80</b> and press <b>Type it</b>.</li>
+    </ol>
+
+    <h3 id="page">The page</h3>
+    <figure class="fig">
+      <a href="img/overview.png"><img src="img/overview.png" width="720" alt="The whole emulator page with its panels numbered"></a>
+      <figcaption>The whole page, paused in a three-instruction loop at 7000h that writes the video RAM. The ROM's part of the memory bitmap is covered: the ROM is copyrighted. Select the picture to see it full size.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>Toolbar:</b> reset, master reset, clock, step and run as in Z80 Bench, the TRS-80's RESET switch and power switch, and the speed.</li>
+      <li><b>Screen:</b> the TRS-80's picture, the keyboard buttons and the typing box.</li>
+      <li><b>Video circuit:</b> what the divider chain, the latches and the character generator are doing.</li>
+      <li><b>Memory chips:</b> the seven video RAM chips and eight RAM chips, with their faults.</li>
+      <li><b>TRS-80:</b> the ROM and the amount of RAM.</li>
+      <li><b>Program:</b> assemble or type in your own code, as in Z80 Bench. A program loaded in the ROM area (below 3000h) takes the place of the ROM, as if new chips had been put in.</li>
+      <li><b>Pinout:</b> the Z80's pins.</li>
+      <li><b>Disassembly:</b> follows the program counter, here in the loop at 7000h.</li>
+      <li><b>Memory:</b> the bytes as the CPU reads them, faults included.</li>
+      <li><b>Memory bitmap:</b> every bit of memory as a pixel; the keyboard and video RAM band and the RAM show their contents.</li>
+      <li><b>Registers</b> of the Z80.</li>
+      <li><b>Debug:</b> breakpoints, stops and every fault set on a memory chip.</li>
+      <li><b>Bus timing:</b> the current instruction clock by clock.</li>
+      <li><b>System:</b> the Model I's memory map, port FFh and clock.</li>
+    </ol>
+
+    <h3 id="screen">The screen and the keyboard</h3>
+    <figure class="fig">
+      <a href="img/screen.png"><img src="img/screen.png" width="720" alt="The toolbar and the screen panel with a program and its output, with nine markers"></a>
+      <figcaption>Level I after a short program that draws a line of graphics blocks with <code>SET</code>, and two <code>PRINT</code>s.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>The screen:</b> 64 characters by 16 lines (or 32 wide characters), drawn from the video RAM as the video circuit would draw it: 384 by 192 dots, shown in the 4:3 shape of the TRS-80's monitor. Click it to give it the keyboard; shift-click a character to look at it in the video circuit panel.</li>
+      <li><b>Size:</b> Medium, Large or Full width. The page remembers your choice.</li>
+      <li><b>Status:</b> whether the keyboard goes to the TRS-80, the cassette motor relay (bit 2 of port FFh) and the number of frames drawn since power-up.</li>
+      <li><b>Keyboard buttons:</b> BREAK, CLEAR, ENTER, SHIFT, the four arrows, SPACE and @, held down for as long as you press them. From your own keyboard, letters, digits and symbols become the TRS-80 keys that give them (with SHIFT where the TRS-80 needs it); <kbd>Esc</kbd> is BREAK, <kbd>Home</kbd> or <kbd>Delete</kbd> is CLEAR, the arrow keys are the arrows and <kbd>Backspace</kbd> is the left arrow. While the screen has the keyboard, the bench's own C, S and R shortcuts are off.</li>
+      <li><b>Type into the TRS-80:</b> a box for a program or commands.</li>
+      <li><b>Type it:</b> presses the keys one by one: each is held for 4 frames and released for 4, and after <kbd>ENTER</kbd> the bench waits 30 frames (half a second) for BASIC. Level I has no keyboard debounce and is not reading the keyboard while a program runs, so text typed into a long-running program can lose characters.</li>
+      <li><b>RESET switch:</b> the button at the back of the TRS-80's keyboard. It pulls /NMI, so the ROM restarts at 0066h; Level I's program stays in memory.</li>
+      <li><b>Power off and on:</b> the RAM and video RAM fill with random bytes and the Z80 starts at 0000h, as when the machine is switched on.</li>
+      <li><b>Speed:</b> Real speed runs the Z80 at the Model I's 1.774 MHz; the other speeds are Z80 Bench's.</li>
+    </ol>
+    <figure class="fig">
+      <a href="img/vfault.png"><img src="img/vfault.png" width="560" alt="The same screen with garbled characters"></a>
+      <figcaption>The same screen with a video RAM fault: Z61, the chip holding bit 4, with its output held low. READY becomes BEAD, and every character with bit 4 set changes.</figcaption>
+    </figure>
+
+    <h3 id="rom">The TRS-80 panel: ROM and RAM</h3>
+    <figure class="fig">
+      <a href="img/rom.png"><img src="img/rom.png" width="520" alt="The TRS-80 panel with three markers"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>Load ROM…:</b> choose a ROM image. 4,096 bytes is Level I and 12,288 bytes Level II. A 2,048-byte file is taken as one of Level I's two chips: the first one loaded goes at 0000h, the second at 0800h. A dump padded to a larger chip (trailing blank 2K pages, or the same 4K twice) is trimmed. The ROM is kept in this browser only; <b>Remove ROM</b> forgets it.</li>
+      <li><b>RAM:</b> 4K (4000h–4FFFh), 16K (4000h–7FFFh), or 48K (to FFFFh, as with an Expansion Interface). Changing it switches the machine off and on.</li>
+      <li><b>Message:</b> the ROM's name, level, size and CRC.</li>
+    </ol>
+    <p>Without a ROM, the bench loads a sample program at 0000h that runs on the bare board: it writes a title in the video RAM and shows the keyboard matrix's eight rows as graphics blocks while you press keys.</p>
+
+    <h3 id="video">The video circuit</h3>
+    <figure class="fig wide">
+      <a href="img/video.png"><img src="img/video.png" width="900" alt="The video circuit panel showing the character 0 dot by dot and the divider chain, with five markers"></a>
+      <figcaption>Paused, with the "0" of "10" picked on the screen.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>The cell:</b> the 6 × 12 dots of one character cell, as the video circuit makes them: the character's 7 rows and 5 blank lines, or the 2 × 3 graphics blocks. When following the beam, the scan line it is drawing is marked.</li>
+      <li><b>The divider chain:</b> where the beam is at the current T-state: line (0 to 263) and clock (0 to 111); C1 and Z65, counting the columns; Z50, the groups of eight columns (0–7 shown, 8–13 the right border and retrace); Z12's L8, L4, L2 and L1, the scan line in the row; Z32, the row (16–21 are the top and bottom borders); the video RAM address V9–V0 (the picked cell's, when one is picked); BLANK*, low in the borders; VID*, low when the instruction being run has taken the video RAM; and the mode.</li>
+      <li><b>The data:</b> the cell's byte, the bit each chip gives (bit 6 from Z30), what the latches Z28 and Z27 hold, what the character generator Z29 or the graphics multiplexer Z8 makes of it, and, when following the beam, the six dots going out on this scan line.</li>
+      <li><b>Snow:</b> on, as on a real Model I; untick it for a clean picture.</li>
+      <li><b>Follow the beam:</b> back to the beam after picking a cell.</li>
+    </ol>
+
+    <h3 id="memchips">Memory chips and faults</h3>
+    <figure class="fig wide">
+      <a href="img/chips.png"><img src="img/chips.png" width="900" alt="The memory chips panel: seven video RAM maps, eight RAM maps and the pins of Z61, with six markers"></a>
+      <figcaption>Z61 selected, with its output (DOUT) held low.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>Video RAM:</b> the seven 2102 chips, each 1,024 × 1 bit, laid out like the screen (64 × 16), white for 1: Z48, Z47, Z46, Z45, Z61 and Z62 hold bits 0 to 5, Z63 bit 7 (the graphics bit). Z62 (bit 5) is mostly white because a space is 20h.</li>
+      <li><b>Z30:</b> bit 6 has no chip; Z30 makes it from bits 5 and 7.</li>
+      <li><b>RAM:</b> the eight dynamic RAMs, one per data bit: Z17 D0, Z16 D1, Z18 D2, Z19 D3, Z15 D4, Z20 D5, Z14 D6, Z13 D7. With 4K of RAM they are 4096s (64 × 64 bits); with 16K or 48K, 4116s (128 × 128 bits, 4000h–7FFFh; the Expansion Interface's RAM above has no chips here). Each map runs row by row from 4000h.</li>
+      <li><b>Pins:</b> click a chip for its pins. Each pin can be OK, Open (lifted: an input floats high), Low or High. An address pin fault makes the chip use the wrong cell (on a dynamic RAM, the pin carries a row bit and a column bit, so two address lines are affected); DIN or DOUT faults change the bit written or read; chip select held high (CE on a 2102, CS on a 4096) or a fault on RAS or CAS takes the chip out of circuit, and its bit reads 1; WE held high loses the writes, held low turns every access into a write. Faults are listed in the Debug panel too, where they can be removed.</li>
+      <li><b>Clear this chip</b> removes its faults.</li>
+      <li><b>Clear all chip faults.</b></li>
+    </ol>
+    <p>A video RAM fault changes the picture as well as what the CPU reads. A RAM fault is what the ROM runs into: with Z15 (D4) out of circuit, Level I cannot even start, because its own variables and stack live at 4000h–41FFh in those chips.</p>
+
+    <h3 id="tools">The debugging tools</h3>
+    <p>The toolbar, Program, Pinout, Disassembly, Memory, Memory bitmap, Registers, Debug and Bus timing panels are Z80 Bench's; see the <a href="../../z80-bench/docs/">Z80 Bench documentation</a>. Here they work over the Model I's memory map: the memory view and the bitmap read through the chips, faults included, without side effects (a read from the bench never causes snow). The I/O ports panel logs the Z80's <code>OUT</code>s and <code>IN</code>s to port FFh.</p>
+
+    <h2 id="hardware">Hardware reference</h2>
+    <p>From the Technical Reference Handbook (1978): its theory of operation, parts list and schematic (two sheets). Board numbers are the handbook's (Z1, Z2 …).</p>
+
+    <h3 id="hw-overview">The machine</h3>
+    <p>A 10.6445 MHz crystal is the master clock. Divided by 6 (Z56), it gives the Z80's clock, 1.774 MHz; the video circuit counts the master clock directly. There are no wait states and no custom chips: the logic is TTL, the memory a ROM, 2102 static RAMs for the screen and dynamic RAMs for the program. The bare Model I uses no interrupts; /INT is only for the Expansion Interface. The RESET switch at the back of the keyboard pulls /NMI.</p>
+
+    <h3 id="hw-map">Memory map and address decoding</h3>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Address</th><th>What</th><th>Select</th></tr>
+      <tr><td>0000h–07FFh</td><td>Level I ROM A (Z33)</td><td>ROMA*</td></tr>
+      <tr><td>0800h–0FFFh</td><td>Level I ROM B (Z34)</td><td>ROMB*</td></tr>
+      <tr><td>0000h–2FFFh</td><td>Level II ROM (12K)</td><td></td></tr>
+      <tr><td>3800h–3BFFh</td><td>Keyboard matrix</td><td>KYBD*</td></tr>
+      <tr><td>3C00h–3FFFh</td><td>Video RAM</td><td>VID*</td></tr>
+      <tr><td>4000h–</td><td>RAM: 4K to 4FFFh, 16K to 7FFFh</td><td>RAM*</td></tr>
+    </table></div>
+    <p>The decoder looks at A10–A15 only, with MREQ (buffered as RAS*). Z21, an open-collector decoder enabled when A15 and RAS* are low, decodes A12–A14; its outputs go through X3, a DIP shunt whose bars are broken to set how much ROM and RAM there is, and its open-collector outputs can be tied together, so 4K, 8K, 12K or 16K of RAM select the same RAM* line. Z36 and Z37 split the 3000h output with A11 and A10 into KYBD* and VID*. Nothing answers below 3800h beyond the ROM, or above the RAM: the data bus then reads FFh in the emulator.</p>
+
+    <h3 id="hw-ram">RAM</h3>
+    <p>Eight dynamic RAMs, one per data bit (see <a href="#memchips">the chip list</a>), share a multiplexed address: Z35 and Z51 pass the low address bits (A0–A5 on the 4K board) while RAS* falls, then MUX switches them to the high bits for CAS*. RAS* is MREQ itself; flip-flops Z69 and Z70, clocked by the master clock, make MUX and then CAS* a clock later. The handbook's board uses 4096s (4K × 1, with a chip select); 16K boards fit 4116s in the same eight sockets. The RAMs are refreshed by RAS-only cycles.</p>
+
+    <h3 id="hw-kbd">Keyboard</h3>
+    <p>The keyboard is a switch matrix, not an encoder. Address lines A0–A7 drive its eight rows, and the columns go to the data bus through buffers enabled by KYBD*: reading 3801h returns row 0, 3802h row 1, 3804h row 2 and so on, and an address with several row bits set returns those rows ORed together.</p>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Address</th><th>D0</th><th>D1</th><th>D2</th><th>D3</th><th>D4</th><th>D5</th><th>D6</th><th>D7</th></tr>
+      <tr><td class="mono">3801h</td><td>@</td><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td><td>F</td><td>G</td></tr>
+      <tr><td>3802h</td><td>H</td><td>I</td><td>J</td><td>K</td><td>L</td><td>M</td><td>N</td><td>O</td></tr>
+      <tr><td>3804h</td><td>P</td><td>Q</td><td>R</td><td>S</td><td>T</td><td>U</td><td>V</td><td>W</td></tr>
+      <tr><td>3808h</td><td>X</td><td>Y</td><td>Z</td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>3810h</td><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td></tr>
+      <tr><td>3820h</td><td>8</td><td>9</td><td>:</td><td>;</td><td>,</td><td>-</td><td>.</td><td>/</td></tr>
+      <tr><td>3840h</td><td>ENTER</td><td>CLEAR</td><td>BREAK</td><td>↑</td><td>↓</td><td>←</td><td>→</td><td>SPACE</td></tr>
+      <tr><td>3880h</td><td>SHIFT</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    </table></div>
+
+    <h3 id="hw-video">Video</h3>
+    <p><b>The divider chain</b> (sheet 2). The master clock goes through Z43, a multiplexer switched by MODESEL, to Z58: in 64-character mode Z58 divides the master clock by 12, in 32-character mode it divides half the master clock (from flip-flop Z70) by 6. Either way the chain runs at 887.04 kHz, two characters per cycle; C1, the lowest column bit, follows it in 64-character mode and is held low in 32-character mode, so only even addresses are read. Z65 divides by 4 (two more column bits), Z50 by 14 (the line: 15.840 kHz, of which counts 0–7 are the 64 characters and 8–13 the border and retrace), Z12 by 12 (the scan lines of a character row: L1, L2, L4 address the character generator's rows, L8 blanks the five lines between rows), and the rest of Z65 with Z32 counts the rows. A frame is 264 lines, 192 of them picture: 60 Hz. In the emulator that is 112 CPU clocks a line and 29,568 a frame; a frame starts at the top left of the picture.</p>
+    <p><b>Video RAM.</b> Seven 2102 static RAMs, 1K × 1. Three multiplexers (among them Z49 and Z64), switched by VID*, give them either the divider chain's address V0–V9 or the CPU's. Six chips hold bits 0–5 and Z63 bit 7; bit 6 is not stored: Z30, a NOR gate, makes it high when bits 5 and 7 are both low. That is enough for the 64 characters 20h–5Fh (codes 00h–1Fh read back as 40h–5Fh, and 60h–7Fh as 20h–3Fh), so a stock Model I has no lowercase.</p>
+    <p><b>Latches and generators.</b> On every LATCH pulse (Z24, once a character) Z28 latches bits 0–5 and Z27 the graphics bit, bit 6, L8 and BLANK*. For a character, Z29, a Motorola MCM6670 character generator, gives the row of 5 dots for the scan line (a sixth, blank dot separates characters). For a graphics byte (bit 7 set), Z8, a multiplexer, turns bits 0–5 into six blocks, two across and three down, each 3 dots wide and 4 lines high (bits 0 and 1 the top row, left and right). A shift register sends the dots out at the dot clock (half of it in 32-character mode, which makes every dot twice as wide).</p>
+    <p><b>The character set.</b> The emulator's 5 × 7 shapes are read from the dot chart in Motorola's data sheet for the MCM6674, the preprogrammed version of the MCM6670, with arrows at 5Bh–5Eh (↑ ↓ ← →) where the Model I shows them. The chip in a Model I was programmed for Tandy, so a few shapes may differ from the chart.</p>
+    <p><b>Snow.</b> The CPU has priority: when it addresses the video RAM, VID* switches the multiplexers to it, and Z7 clears the latches until the next LATCH pulse after VID* goes back high, so the beam draws black. The emulator times each video RAM access to its T-state (MREQ low from the first clock of the memory cycle) and blacks out three characters of that scan line from the beam's position, in the next frame drawn; accesses in the borders leave no mark.</p>
+
+    <h3 id="hw-port">Port FFh</h3>
+    <p>The only port, decoded from A0–A7. Writing: D0 and D1 the cassette output level, D2 the cassette motor relay, D3 MODESEL (1 for 32 characters). Writing also clears the cassette input flip-flop. Reading: D7 is that flip-flop, set by a pulse from the cassette. The emulator also returns MODESEL on D6 and 1s on D0–D5; this is not checked against the Model I's schematic.</p>
+
+    <h3 id="hw-limits">What is not emulated yet</h3>
+    <ul class="features">
+      <li><b>The cassette:</b> the output and motor bits are kept, but no tape can be played or recorded yet. It is the next step.</li>
+      <li><b>Level II</b> loads and is mapped, but has not been tested with a real Level II ROM.</li>
+      <li><b>The Expansion Interface:</b> the floppy disk controller, the printer port, the serial port and the 25 ms timer interrupt (48K gives only its RAM).</li>
+      <li><b>The lowercase modification</b> and other changes to the board.</li>
+      <li><b>Faults outside the memory chips:</b> the TTL logic (decoders, counters, latches) and the keyboard have no fault menus, and the ROM chips have none yet.</li>
+      <li><b>The sync and the analogue video:</b> the picture is built from the video RAM; the snow is placed from the access timing, three characters wide.</li>
+    </ul>
+
+    <footer><a href="../">&larr; Back to TRS-80 Model I</a> · <a href="../../emulators/">Emulators</a> · <a href="../../">All projects</a></footer>
+  </main>
+</body>
+</html>

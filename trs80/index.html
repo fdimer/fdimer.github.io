@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TRS-80 Model I</title>
+  <meta name="description" content="A Radio Shack TRS-80 Model I emulator built on Z80 Bench from the 1978 Technical Reference Handbook: the video circuit and its snow, the seven video RAM chips and eight dynamic RAMs with pin faults, and the Motorola character set. Runs in your browser with your own ROM.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../emulators/">&larr; Emulators</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">&gt; RUN</p>
+      <h1>TRS-80 Model I</h1>
+      <p class="lead">An emulator of Radio Shack's 1977 computer, built on <a href="../z80-bench/">Z80 Bench</a> and modelled from the TRS-80 Micro Computer Technical Reference Handbook (1978) and its schematic. The Model I has no custom chips: a Z80 at 1.774 MHz, the ROM, a keyboard read like memory, 1K of video RAM scanned by a chain of TTL counters, and up to 16K of dynamic RAM. The emulator runs the real ROM and opens up the video circuit and every memory chip, by its board number.</p>
+    </header>
+
+    <a class="button" href="app/">Open the emulator</a>
+    <a class="button secondary" href="docs/">Documentation</a>
+
+    <h2>Features</h2>
+    <ul class="features">
+      <li><b>The real ROM:</b> load your own ROM image (it isn't included): Level I (4K, or its two 2K chips one after the other) runs BASIC; Level II (12K) is supported but not yet tested with a real ROM. A dump padded to a larger chip is trimmed. Your browser remembers it</li>
+      <li><b>The screen:</b> 64 × 16 characters, or 32 wide ones, with the Model I's 2 × 3 block graphics, from the 1K video RAM at 3C00h. Only 7 bits of each byte are kept: bit 6 is made from bits 5 and 7, as on the board, so there is no lowercase. The 5 × 7 characters are read from the dot chart of Motorola's MCM6674, the preprogrammed version of the Model I's MCM6670 character generator</li>
+      <li><b>Keyboard:</b> type on your keyboard, hold the special keys (BREAK, CLEAR, the arrows) with buttons, or have a whole program typed in at typing speed. The keys reach the ROM through the 8 × 8 matrix at 3800h</li>
+      <li><b>The video circuit:</b> where the divider chain is at the current T-state (the column, scan line and row counters, the video RAM address, BLANK* and VID*), the byte in the latches, the chip behind each bit, and the dots out of the character generator or the graphics multiplexer. Shift-click a character on the screen to look at that cell</li>
+      <li><b>Snow:</b> when the CPU takes the video RAM while the picture is drawn, the latches are cleared and about three characters of that scan line go black, timed to the clock, like the streaks on a real Model I</li>
+      <li><b>Memory chips and faults:</b> the seven 2102 video RAMs (Z45–Z48, Z61–Z63) and the eight dynamic RAMs Z13–Z20 (4096s on a 4K board, 4116s on 16K), each as a live bit map, with a fault menu on every pin: open, held low or held high. A dead video RAM chip garbles the characters; a dead RAM chip stops Level I</li>
+      <li><b>The board's controls:</b> the RESET switch at the back (/NMI), power off and on, 4K, 16K or 48K of RAM</li>
+      <li><b>Debugging:</b> Z80 Bench's tools, including bus timing, disassembler, breakpoints, stepping and the memory bitmap, over the Model I's memory map</li>
+      <li><b>Real time:</b> 1.774 MHz (10.6445 MHz ÷ 6), or full speed</li>
+    </ul>
+
+    <h2>Coming next</h2>
+    <p>The cassette interface: loading and saving tapes as WAV files, played as a real signal into the cassette input, with the waveform shown.</p>
+
+    <h2>Source</h2>
+    <a class="button secondary" href="https://github.com/fdimer/z80-bench/tree/trs80">View on GitHub (trs80 branch)</a>
+
+    <h2>Licence</h2>
+    <p>The emulator is free for anyone to use non-commercially under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial License 1.0.0</a>. The TRS-80 ROMs are not part of this project.</p>
+
+    <footer><a href="../emulators/">&larr; Back to emulators</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>
