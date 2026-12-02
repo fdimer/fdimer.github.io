@@ -1,0 +1,2 @@
+# The published web app: stored exactly as built (its loader checks each file against a hash).
+* -text
