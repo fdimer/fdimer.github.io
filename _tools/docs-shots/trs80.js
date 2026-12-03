@@ -37,13 +37,21 @@ await p.click('.ctile[data-id="Z61"]');await p.selectOption('#chipSel select[dat
 chk(await S.mark(p,[['#vTiles',1,'tl',-6,-6],['.ctile.virt',2,'tr',6,6],['#rTiles',3,'tl',-6,-6],['#chipSel .pinlist',4,'tl',-12,8],['#chipClr',5,'t',0,-2],['#chipClrAll',6,'t',0,-2]]));
 await S.snap(p,out+'chips.png',await S.clip(p,['#pChips'],10));
 await clean(p);await p.evaluate(()=>{trsBench.trs.clearFaults();trsBench.render()});
+// the cassette: CSAVE the program on screen, rewind, CLOAD it, and take the shot while it loads
+const motorOff=async()=>{for(let i=0;i<240;i++){await p.waitForTimeout(250);if(!await p.evaluate(()=>trsBench.trs.motor))break}};
+await p.click('#cassRec');await type('CSAVE');await motorOff();await p.click('#cassStop');
+await type('NEW');await p.click('#cassRew');await p.click('#cassPlay');await type('CLOAD');await p.waitForTimeout(2500);
+await p.click('#btnRun');await p.waitForTimeout(300);
+chk(await S.mark(p,[['.cassbtns',1,'l',-16,0],['#cassLoad',2,'l',-16,0],['#cassWav',3,'t',0,-2],['#cassBlank',4,'l',-16,0],['#cassScope',5,'tl',-6,-6],['#pCass .scrinfo',6,'l',-16,0],['#cassMsg',7,'l',-16,0]]));
+await S.snap(p,out+'cassette.png',await S.clip(p,['#pCass'],10));
+await clean(p);await p.click('#btnRun');await motorOff();await p.click('#cassStop');await type('LIST');await p.waitForTimeout(1000);
 // a program in RAM at 7000h that writes the video RAM in a loop: the overview, with its snow
 await p.click('#modeHex');await p.fill('#hexIn','7000:\n21 00 3C\n77\n3C\n18 FC\n');await p.uncheck('#clearFirst');await p.uncheck('#resetAfter');await p.fill('#loadAddr','7000');await p.click('#btnLoad');await p.waitForTimeout(300);
 await p.evaluate(()=>{trsBench.cpu.pc=0x7000;trsBench.followBeam();trsBench.render()});
 await p.click('#btnRun');await p.waitForTimeout(700);await p.click('#btnRun');await p.waitForTimeout(300);
 await p.uncheck('#memFollow');await p.fill('#memFrom','7000');await p.press('#memFrom','Enter');await p.waitForTimeout(300);
 await coverRom(p);
-chk(await S.mark(p,[['.toolbar',1,'tl',0,-2],['#pScreen',2],['#pVideo',3],['#pChips',4],['#pRom',5],['panel:program',6],['panel:pinout',7],['panel:disassembly',8],['section.panel:has(#memView)',9],['#pBitmap',10],['#pRegs',11],['#pDebug',12],['#pTiming',13],['#pSystem',14]]));
+chk(await S.mark(p,[['.toolbar',1,'tl',0,-2],['#pScreen',2],['#pVideo',3],['#pChips',4],['#pRom',5],['#pCass',6],['panel:program',7],['panel:pinout',8],['panel:disassembly',9],['section.panel:has(#memView)',10],['#pBitmap',11],['#pRegs',12],['#pDebug',13],['#pTiming',14],['#pSystem',15]]));
 await S.snap(p,out+'overview.png',{x:0,y:0,width:1440,height:await p.evaluate(()=>document.documentElement.scrollHeight)});
 await clean(p);
 // the TRS-80 panel

@@ -30,13 +30,14 @@
       <li><b>The video circuit:</b> where the divider chain is at the current T-state (the column, scan line and row counters, the video RAM address, BLANK* and VID*), the byte in the latches, the chip behind each bit, and the dots out of the character generator or the graphics multiplexer. Shift-click a character on the screen to look at that cell</li>
       <li><b>Snow:</b> when the CPU takes the video RAM while the picture is drawn, the latches are cleared and about three characters of that scan line go black, timed to the clock, like the streaks on a real Model I</li>
       <li><b>Memory chips and faults:</b> the seven 2102 video RAMs (Z45–Z48, Z61–Z63) and the eight dynamic RAMs Z13–Z20 (4096s on a 4K board, 4116s on 16K), each as a live bit map, with a fault menu on every pin: open, held low or held high. A dead video RAM chip garbles the characters; a dead RAM chip stops Level I</li>
+      <li><b>The cassette:</b> CSAVE and CLOAD with the ROM's own routines, through port FFh as on the board: a tape that moves only while the motor relay is on, the input circuit's filter and level detector setting the cassette flip-flop, and a scope of the signal at the head. Tapes load and save as WAV files, to and from a real recorder, or as CAS files</li>
       <li><b>The board's controls:</b> the RESET switch at the back (/NMI), power off and on, 4K, 16K or 48K of RAM</li>
       <li><b>Debugging:</b> Z80 Bench's tools, including bus timing, disassembler, breakpoints, stepping and the memory bitmap, over the Model I's memory map</li>
       <li><b>Real time:</b> 1.774 MHz (10.6445 MHz ÷ 6), or full speed</li>
     </ul>
 
     <h2>Coming next</h2>
-    <p>The cassette interface: loading and saving tapes as WAV files, played as a real signal into the cassette input, with the waveform shown.</p>
+    <p>A live view of the keyboard matrix, and the Expansion Interface's connector.</p>
 
     <h2>Source</h2>
     <a class="button secondary" href="https://github.com/fdimer/z80-bench/tree/trs80">View on GitHub (trs80 branch)</a>

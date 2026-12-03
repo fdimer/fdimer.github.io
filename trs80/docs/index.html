@@ -32,6 +32,7 @@
             <li><a href="#rom">The TRS-80 panel: ROM and RAM</a></li>
             <li><a href="#video">The video circuit</a></li>
             <li><a href="#memchips">Memory chips and faults</a></li>
+            <li><a href="#cassette">The cassette</a></li>
             <li><a href="#tools">The debugging tools</a></li>
           </ol>
         </li>
@@ -43,6 +44,7 @@
             <li><a href="#hw-kbd">Keyboard</a></li>
             <li><a href="#hw-video">Video</a></li>
             <li><a href="#hw-port">Port FFh</a></li>
+            <li><a href="#hw-cass">The cassette interface</a></li>
             <li><a href="#hw-limits">What is not emulated yet</a></li>
           </ol>
         </li>
@@ -70,6 +72,7 @@
       <li><b>Video circuit:</b> what the divider chain, the latches and the character generator are doing.</li>
       <li><b>Memory chips:</b> the seven video RAM chips and eight RAM chips, with their faults.</li>
       <li><b>TRS-80:</b> the ROM and the amount of RAM.</li>
+      <li><b>Cassette:</b> the tape recorder.</li>
       <li><b>Program:</b> assemble or type in your own code, as in Z80 Bench. A program loaded in the ROM area (below 3000h) takes the place of the ROM, as if new chips had been put in.</li>
       <li><b>Pinout:</b> the Z80's pins.</li>
       <li><b>Disassembly:</b> follows the program counter, here in the loop at 7000h.</li>
@@ -141,6 +144,22 @@
     </ol>
     <p>A video RAM fault changes the picture as well as what the CPU reads. A RAM fault is what the ROM runs into: with Z15 (D4) out of circuit, Level I cannot even start, because its own variables and stack live at 4000h–41FFh in those chips.</p>
 
+    <h3 id="cassette">The cassette</h3>
+    <figure class="fig">
+      <a href="img/cassette.png"><img src="img/cassette.png" width="520" alt="The cassette panel during CLOAD, with seven markers"></a>
+      <figcaption>Level I loading a program it has just saved: the leader, a clock pulse every 3.8 ms.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>The recorder's keys:</b> Play, Record, Stop and Rewind. As on a real recorder, a key only gets the tape ready: it moves while the TRS-80 has the motor relay on, which CSAVE and CLOAD do themselves. Record and type <code>CSAVE</code>; Stop when it is done; Rewind, Play and type <code>CLOAD</code>.</li>
+      <li><b>Load tape…:</b> a WAV file (any sample rate, 8, 16, 24 or 32 bits; the first channel), played into the cassette input as it is, or a CAS file, the bytes of a tape, which the bench writes to tape as pulses: at 500 baud when the bytes after A5h start a Level II tape (55h for SYSTEM, D3h for BASIC), otherwise at Level I's speed.</li>
+      <li><b>Save WAV</b> (16-bit, 44,100 Hz, to play into a real Model I or keep) and <b>Save CAS</b> (the bytes, read back from the tape through the same level detector).</li>
+      <li><b>Blank tape.</b></li>
+      <li><b>The scope:</b> the last 25 ms at the head. When playing, the tape signal, with an orange mark where the level detector set the flip-flop; when recording, the levels the TRS-80 is writing, in red.</li>
+      <li><b>Status:</b> the tape position, the motor relay, the output level (the voltage on CASSOUT) and the cassette flip-flop Z24.</li>
+      <li><b>Message:</b> what was loaded or saved.</li>
+    </ol>
+    <p>The tape is timed by the Z80's T-states, not by the clock on the wall, so CSAVE and CLOAD work at any speed of the bench; at Real speed they take as long as on the Model I. A tape recorded from a real machine needs to be loud enough and not clipped; the input stage removes hum and hiss (see <a href="#hw-cass">below</a>), and the bench has read test tapes with 60 Hz hum three times as strong as the pulses.</p>
+
     <h3 id="tools">The debugging tools</h3>
     <p>The toolbar, Program, Pinout, Disassembly, Memory, Memory bitmap, Registers, Debug and Bus timing panels are Z80 Bench's; see the <a href="../../z80-bench/docs/">Z80 Bench documentation</a>. Here they work over the Model I's memory map: the memory view and the bitmap read through the chips, faults included, without side effects (a read from the bench never causes snow). The I/O ports panel logs the Z80's <code>OUT</code>s and <code>IN</code>s to port FFh.</p>
 
@@ -187,11 +206,16 @@
     <p><b>Snow.</b> The CPU has priority: when it addresses the video RAM, VID* switches the multiplexers to it, and Z7 clears the latches until the next LATCH pulse after VID* goes back high, so the beam draws black. The emulator times each video RAM access to its T-state (MREQ low from the first clock of the memory cycle) and blacks out three characters of that scan line from the beam's position, in the next frame drawn; accesses in the borders leave no mark.</p>
 
     <h3 id="hw-port">Port FFh</h3>
-    <p>The only port, decoded from A0–A7. Writing: D0 and D1 the cassette output level, D2 the cassette motor relay, D3 MODESEL (1 for 32 characters). Writing also clears the cassette input flip-flop. Reading: D7 is that flip-flop, set by a pulse from the cassette. The emulator also returns MODESEL on D6 and 1s on D0–D5; this is not checked against the Model I's schematic.</p>
+    <p>The only port, decoded from A0–A7. Writing: D0 and D1 the cassette output level, D2 the cassette motor relay, D3 MODESEL (1 for 32 characters). Writing also clears the cassette input flip-flop. Reading: D7 is that flip-flop, set by a pulse from the cassette (see <a href="#hw-cass">the cassette interface</a>). The emulator also returns MODESEL on D6 and 1s on D0–D5; this is not checked against the Model I's schematic.</p>
+
+    <h3 id="hw-cass">The cassette interface</h3>
+    <p>From the handbook's theory of operation (pages 45–51). The ROM does all the timing; the hardware only makes and detects pulses.</p>
+    <p><b>Output.</b> Z59 latches D0–D3 on each write to port FFh. D2 drives relay driver Z41 and the motor relay (the REM plug). D0 and D1 go to a resistor network (R53–R56) that makes CASSOUT, taken to the recorder's AUX input: 0.85 V with D0 set, 0.46 V with neither (at rest), 0 V with D1 set. The ROM makes a pulse by writing 01, then 10, then 00: Level I holds each level 222 T-states (125 µs). Each bit starts with a clock pulse, and a 1 has a second pulse halfway through. Level I's clock pulses are 6,775 T-states apart (3.8 ms, about 260 baud); Level II runs at 500 baud: a 2 ms bit time, as in the handbook's Figure 10 (not yet checked with a Level II ROM).</p>
+    <p><b>The tape.</b> On CSAVE, Level I writes 128 zero bytes (the leader), the sync byte A5h, the start and end addresses (high byte first, the end one past the last byte), the program, and a checksum, the sum of the program's bytes. The bench writes CAS files in the same way: the leader's zero bytes, then everything from A5h on, most significant bit first.</p>
+    <p><b>Input.</b> The recorder's EAR output comes in on CASSIN. Z4, a quad op amp, is the whole input circuit: an active high-pass filter (about 2 kHz roll-off) takes out motor noise and 60 Hz hum, a full-wave rectifier (CR4, CR5) turns both halves of a pulse the same way, an inverting amplifier doubles it, and a level detector compares it with a reference made from the signal itself (CR6, CR7, C39). Each pulse that reaches the reference sets flip-flop Z24, two NAND gates; writing port FFh resets it, and reading port FFh returns it on D7. The emulator models the chain with a two-pole high pass at 1 kHz, a low pass at 6 kHz, a rectifier, and a reference that follows the peaks and decays in 0.1 s; a pulse sets Z24 when it passes 45% of the reference, and Z24 cannot be reset while the detector is still on.</p>
 
     <h3 id="hw-limits">What is not emulated yet</h3>
     <ul class="features">
-      <li><b>The cassette:</b> the output and motor bits are kept, but no tape can be played or recorded yet. It is the next step.</li>
       <li><b>Level II</b> loads and is mapped, but has not been tested with a real Level II ROM.</li>
       <li><b>The Expansion Interface:</b> the floppy disk controller, the printer port, the serial port and the 25 ms timer interrupt (48K gives only its RAM).</li>
       <li><b>The lowercase modification</b> and other changes to the board.</li>
