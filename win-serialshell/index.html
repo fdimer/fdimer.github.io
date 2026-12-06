@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SerialShell</title>
+  <meta name="description" content="SerialShell: a Windows shell, or Claude, on an old serial terminal. PowerShell runs in a pseudo-console and the terminal is redrawn with plain VT100 or ADM-3A commands.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+  <style>pre { overflow-x: auto; background: var(--card, rgba(127,127,127,.08)); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; } pre code { background: none; padding: 0; }</style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../personal/">&larr; Miscellaneous projects</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">&gt; LOGIN</p>
+      <h1>SerialShell</h1>
+      <p class="lead">A Windows shell on an old serial terminal. Plug a terminal such as an HP 700/96 into a COM port and it gets a "Press RETURN to start" prompt, then PowerShell, the way Linux puts a login on a serial line. It can also run Claude, as plain scrolling text.</p>
+    </header>
+
+    <h2>Features</h2>
+    <ul class="features">
+      <li><b>Any console program:</b> PowerShell, PowerShell 7, cmd or anything else runs in a Windows pseudo-console (ConPTY)</li>
+      <li><b>Made for old terminals:</b> the program's screen is kept in a virtual 80 x 24 buffer and the terminal is redrawn from it with just cursor moves, text and erase-line, sending only what changed, so 9600 baud stays usable</li>
+      <li><b>VT100 or ADM-3A:</b> ANSI terminals, or ones that only know <code>ESC = row col</code> addressing</li>
+      <li><b>Plain ASCII:</b> box lines, bullets, arrows and accents turned into characters the terminal can show; colour dropped</li>
+      <li><b>Keys:</b> Backspace, Return and the arrow keys translated for Windows; Ctrl+R repaints the terminal</li>
+      <li><b>Claude chat mode:</b> each line typed goes to <code>claude -p</code>, all in one conversation, and the reply scrolls up word-wrapped</li>
+      <li><b>COM ports or named pipes:</b> test with a VMware virtual machine as the terminal, no cables; on a pipe it paces its output to the baud rate and handles XON/XOFF itself</li>
+    </ul>
+
+    <h2>Quick start</h2>
+    <p>Needs Windows 10 (1809 or later) or 11, the .NET 8 SDK, a USB-RS232 adapter and a null-modem cable.</p>
+<pre><code>cd src
+dotnet build -c Release
+SerialShell COM3 --flow xon        PowerShell at 9600 baud
+SerialShell COM3 --chat            Claude as plain text
+SerialShell \\.\pipe\vmcom         a VMware virtual serial port</code></pre>
+
+    <h2>Source</h2>
+    <p>C# (.NET 8), with the pseudo-console reached through the Win32 API. Built with Claude Code.</p>
+    <a class="button secondary" href="https://github.com/fdimer/win-serialshell">View on GitHub</a>
+
+    <footer><a href="../personal/">&larr; Back to miscellaneous projects</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>
