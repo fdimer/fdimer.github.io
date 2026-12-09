@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Musical Snail Race</title>
+<meta name="claude:search" content="A one-button musical platformer in Atari style. A pixel snail runs left to right over coloured columns whose lengths are 1/2, 1/4 and 1/8 notes, in time with a 4/4 metronome. The lower third shows the rhythm as a real musical score with a moving playhead. A jump power bar fills over each note; jumping before it is charged falls short. A rhythm game and rhythm reading trainer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<style>
+/* VOICE: 1980 cartridge, blunt and cheerful
+   IDEA: a cartridge game whose instruction sheet is real engraved music
+   PICTURE: the running game itself, playing a demo until you press Play
+   COLOUR AND TYPE: scanline sunset, blue/teal/yellow columns, white paper; Press Start 2P with Arial
+   LAYOUT: title strip, game two thirds, score one third, controls under the thumb */
+:root{color-scheme:dark;--bg:#2a0d0b;--ink:#fff3e0;--hot:#f0e05a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Arial,Helvetica,sans-serif;overflow-x:clip;display:flex;flex-direction:column;height:100dvh;min-height:430px;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.px{font-family:"Press Start 2P",monospace}
+button,select{font:inherit;color:inherit;touch-action:manipulation}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px}
+h1{font-size:15px;font-weight:400;margin:0;line-height:1.3}
+#stat{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#stage{flex:1;min-height:0;display:flex;flex-direction:column;touch-action:none;cursor:pointer}
+#top{flex:2;min-height:0;position:relative;overflow:hidden;background:#7a1c10}
+#game{position:absolute;inset:0;width:100%;height:100%}
+#low{flex:1;min-height:0;position:relative;background:#fff}
+#score{position:absolute;inset:0;width:100%;height:100%}
+#big{position:absolute;left:0;right:0;top:max(20%,72px);text-align:center;font-size:40px;line-height:1.2;pointer-events:none;text-shadow:4px 4px 0 #2a0d0b}
+#say{position:absolute;left:0;right:0;top:8px;text-align:center;font-size:13px;pointer-events:none;text-shadow:2px 2px 0 #2a0d0b}
+#card{position:absolute;inset:0;margin:auto;width:min(330px,92%);height:fit-content;max-height:96%;overflow:auto;background:#2a0d0b;border:4px solid var(--hot);padding:14px;cursor:default;touch-action:auto}
+#card[hidden]{display:none}
+#card h2{font-size:15px;font-weight:400;margin:0 0 10px;line-height:1.4}
+#card p{margin:0 0 8px;font-size:15px}
+#card button+button{margin-top:8px}
+#card button{min-height:44px;width:100%;background:none;border:2px solid var(--ink);padding:6px 10px}
+</style>
+<header><h1 class="px">Musical Snail Race</h1><div id="stat" aria-live="off">Demo</div></header>
+<main id="stage" aria-label="Game. Tap, or press Space, on each note.">
+  <div id="top"><canvas id="game"></canvas><div id="say" class="px">Tap when the power bar is full</div><div id="big" class="px"></div>
+    <div id="card" hidden><h2 class="px" id="ct"></h2><p id="c1"></p><p id="c2"></p><button id="fix" hidden></button><button id="alt" hidden></button></div></div>
+  <div id="low"><canvas id="score" role="img" aria-label="Rhythm score in 4/4"></canvas></div>
+</main>
+<style>
+#ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:10px 14px 6px;width:100%;max-width:760px;margin:0 auto}
+#ctl select,#ctl button{min-height:44px;background:#4a1a14;border:2px solid #9a4a30;border-radius:0;padding:0 10px}
+#ctl select{width:100%;font-size:16px}
+#tempo{display:flex;align-items:center}
+#tempo button{width:44px;font-size:20px}
+#bpm{width:78px;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ctl #play{grid-column:1/-1;background:var(--hot);border-color:var(--hot);color:#2a0d0b;font-size:15px;min-height:50px}
+#tip{font-size:13px;text-align:center;margin:0;padding:0 14px 10px;color:#f1cdb4}
+#tip button{background:none;border:0;text-decoration:underline;padding:12px 6px;margin:-12px 0}
+@media(min-width:620px){#ctl{grid-template-columns:minmax(0,1fr) auto 170px}#ctl #play{grid-column:auto}}
+</style>
+<div id="ctl">
+  <select id="lev" aria-label="Level"></select>
+  <div id="tempo"><button id="dn" aria-label="Slower">−</button><span id="bpm"></span><button id="up" aria-label="Faster">+</button></div>
+  <button id="play" class="px">Play</button>
+</div>
+<p id="tip">Sound on. New speaker or headphones?<button id="rst">Set up timing</button></p>
+<script>
+{
+const $=id=>document.getElementById(id);
+const D={h:2,q:1,e:.5};
+const LEVELS=[
+ ['1: 1/4 and 1/2','qqqq hh qqqq qqh hqq qqqq hqq hh'],
+ ['2: add 1/8','qqqq qqeeq hqq qqeeq eeqqq qqh eeqeeq hh'],
+ ['3: 1/8 runs','eeeeqq qqeeee heeee eeqeeq eeeeh qeeqee eeeeeeee qqh'],
+ ['4: off the beat','qqqq eqeqq eqeh qqeqe eqeeqe hqq eqeeqe qqh'],
+ ['5: shuffle',null]];
+const CELLS=['h','qq','qee','eeq','eeee','eqe'];
+// timing, in beats: judging window, gap in the ground after each onset, landing point
+const G1=.333,LAND=.4,HALF=.083;
+// the window is 140 ms either side of the note, less at fast tempos so that 1/8 notes never overlap
+const winFor=spb=>Math.min(.14/spb,.22);
+const PPB=48,LEAD=4;                             // pixels per beat, count-in beats
+const COL={h:['#2547b8','#8fb0ff','#182f80'],q:['#1f8a86','#8fe6da','#125653'],e:['#f0e05a','#fffbd0','#a08a1c']};
+const SKY=['#4e100c','#64160d','#7a1c10','#92290f','#aa3a10','#c04e14','#d4661c','#e58228'];
+const PENTA=[261.63,293.66,329.63,392,440,523.25];
+const GL={h:['....#','....#','....#','....#','.####','#...#','.###.'],q:['....#','....#','....#','....#','.####','#####','.###.'],e:['..##.','..#.#','..#.#','..#..','###..','###..','.....']};
+const GO='#6dff9c',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+let save={lev:0,bpm:80,cal:0,best:{}};
+try{save={...save,...JSON.parse(localStorage.getItem('beatrunner')||'{}')}}catch(e){}
+const keep=()=>{try{localStorage.setItem('beatrunner',JSON.stringify(save))}catch(e){}};
+
+function build(n){
+  let s=LEVELS[n][1];
+  if(!s){const pick=()=>CELLS[Math.random()*CELLS.length|0];
+    s=Array.from({length:8},(_,i)=>i==7?'qqh':pick()+pick()).join(' ');}
+  const notes=[];let b=LEAD,k=0;
+  for(const c of s.replace(/ /g,'')){
+    k=Math.max(0,Math.min(5,k+[-2,-1,1,1,2,-1][Math.random()*6|0]));
+    notes.push({c,b,d:D[c],k,res:0});b+=D[c];}
+  notes[notes.length-1].k=0;
+  return {notes,end:b};
+}
+const H=k=>20+k*8;
+
+// ---------- one run of a level (demo or real) ----------
+let R=null,C=null,ctx=null,off=0,ema=0,lat=0,job=0,bus=null;
+function newRun(demo){
+  const l=build(save.lev),spb=60/save.bpm,win=winFor(spb);
+  return {...l,demo,i:0,arc:null,fall:null,cur:-1,taps:[],errs:[],extra:0,early:0,spb,win,g0:Math.max(.03,win-HALF),t0:performance.now()/1000,fx:-9,done:false};
+}
+function beatAt(sec){                            // sec = performance clock
+  if(R.demo)return (sec-R.t0)/R.spb+2;
+  return (sec+off-R.t0-lat-save.cal)/R.spb;
+}
+const raw=()=>ctx.currentTime-performance.now()/1000;
+function sync(){                                 // the audio clock ticks in coarse steps, so follow it very gently
+  ema+=(raw()-ema)*.02;off+=Math.max(-.0002,Math.min(.0002,ema-off));
+}
+const wait=ms=>new Promise(f=>setTimeout(f,ms));
+async function audio(){                          // open the sound, then measure its clock before anything starts
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  if(ctx&&ctx.state!='running'&&ctx.state!='suspended'){try{ctx.close()}catch(e){}ctx=null}
+  ctx=ctx||new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  await Promise.race([ctx.resume(),wait(1500)]);
+  if(ctx.state!='running')throw 0;
+  const a=[];for(let i=0;i<45;i++){await wait(14);a.push(raw())}
+  a.sort((x,y)=>x-y);off=ema=a[a.length>>1];lat=Math.min(.5,ctx.outputLatency||ctx.baseLatency||0);
+}
+function hush(){if(bus){bus.disconnect();bus=null}}
+function clicks(t0,spb,n){                       // every click is booked in advance, so a busy phone can't delay one
+  hush();bus=ctx.createGain();bus.connect(ctx.destination);
+  for(let i=0;i<n;i++)tone(i%4?1000:1600,t0+i*spb,.035,.16,bus);
+}
+function tone(f,t,len,vol,to,f2){
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type='square';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+len);
+  g.gain.setValueAtTime(vol,t);g.gain.setValueAtTime(vol,t+Math.max(.005,len-.03));g.gain.linearRampToValueAtTime(0,t+len);
+  o.connect(g).connect(to||ctx.destination);o.start(t);o.stop(t+len+.01);
+}
+function yNow(b){
+  if(R.fall){const f=R.fall;if(b<f.t1){const u=b-f.t0;return f.y-420*u*u-20*u}R.fall=null}
+  if(R.arc){const a=R.arc;if(b<a.t1){const u=Math.max(0,(b-a.t0)/(a.t1-a.t0));return a.y0+(a.y1-a.y0)*u+4*a.h*u*(1-u)}R.arc=null}
+  return R.cur<0?H(0):H(R.notes[R.cur].k);
+}
+// jump power: charges from 0 to 1 over the note now sounding, full exactly when the next one is due
+function power(b){
+  const n=R.notes[R.i];if(!n)return null;
+  const d=R.i?R.notes[R.i-1].d:1;
+  return {p:n.spent?0:Math.max(0,Math.min(1,(b-n.b+d)/d)),zone:R.win/d,go:!n.spent&&b>=n.b-R.win,full:!n.spent&&b>=n.b,spent:n.spent};
+}
+function say(t,c){$('say').textContent=t;$('say').style.color=c||'#fff3e0'}
+function hop(b,h){if(!R.arc&&!R.fall){const y=yNow(b);R.arc={t0:b,t1:b+.2,y0:y,y1:y,h}}}
+function thud(){if(!R.demo)tone(130,ctx.currentTime,.04,.08)}
+function press(b){                               // every tap gets an answer you can see and hear
+  R.fx=b;
+  if(b<LEAD-.5){hop(b,5);thud();return}          // tapping along with the count-in is free
+  while(R.notes[R.i]&&b>R.notes[R.i].b+R.win)miss(b);
+  const n=R.notes[R.i],e=n?b-n.b:-9;
+  R.taps.push(b);
+  if(n&&n.spent){hop(b,3);thud();say('No power left');return}
+  if(n&&e>=-R.win){
+    const y=yNow(b);R.fall=null;
+    R.arc={t0:b,t1:Math.max(n.b+LAND,b+.15),y0:Math.max(y,H(0)),y1:H(n.k),h:16};
+    R.cur=R.i;R.i++;n.res=1;
+    if(!R.demo){const ms=Math.round(e*R.spb*1000);R.errs.push(ms);
+      tone(PENTA[n.k],ctx.currentTime,Math.max(.08,(n.d*.85-e)*R.spb),.09);
+      say(Math.abs(ms)<=35?'On the beat':ms<0?-ms+' ms early':ms+' ms late',Math.abs(ms)<=35?'#f0e05a':'')}
+  }else if(b<R.end){
+    const w=power(b),p=w?w.p:0,falling=!!R.fall;thud();
+    // under 40% (a late or double tap) is harmless; above that the weak jump uses up the charge
+    if(n&&p>=.4&&!falling){
+      const y=yNow(b);n.spent=true;R.early++;say('Too early: '+Math.round(p*100)+'% power');
+      R.arc={t0:b,t1:Math.min(b+.4*p,n.b+R.win),y0:y,y1:R.cur<0?H(0):H(R.notes[R.cur].k),h:14*p};
+    }else{R.extra++;say(falling?'Too late':'Extra tap');hop(b,4)}
+  }
+}
+function miss(b){
+  const n=R.notes[R.i],t0=Math.min(b,n.b+R.win+.06);
+  R.fall={t0,t1:Math.max(t0+.1,n.b+Math.min(.36+(n.d-.5)*.35,.75)),y:R.cur<0?H(0):H(R.notes[R.cur].k)};
+  R.arc=null;R.cur=R.i;R.i++;n.res=-1;n.back=R.fall.t1;if(!n.spent)say('Missed');
+  if(!R.demo)tone(420,ctx.currentTime,.16,.05,null,110);
+}
+function step(b){
+  const late=R.win+Math.min(.06,.04/R.spb);      // a tap can reach the page a moment after it happened
+  while(R.i<R.notes.length){
+    const n=R.notes[R.i];
+    if(R.demo&&b>=n.b){press(n.b);continue}
+    if(!R.demo&&b>n.b+late){miss(b);continue}
+    break}
+}
+
+// ---------- drawing: the game, at Atari resolution ----------
+const gc=$('game'),g=gc.getContext('2d'),sc=$('score'),s2=sc.getContext('2d'),sh=document.createElement('canvas'),s=sh.getContext('2d');
+let key='',head1=null;
+let S=1,K=1,W=160,Hh=110,SW=360,SH=150;
+function size(){
+  const r=$('top').getBoundingClientRect(),q=$('low').getBoundingClientRect(),k=Math.max(1,Math.min(r.width/160,r.height/96));
+  const d=Math.min(3,devicePixelRatio||1);       // blocky pixels, but the scroll moves by real screen pixels
+  S=Math.max(1,Math.floor(k*d));K=S/d;gc.width=Math.max(1,Math.round(r.width*d));gc.height=Math.max(1,Math.round(r.height*d));
+  W=gc.width/S;Hh=gc.height/S;g.setTransform(S,0,0,S,0,0);key='';
+  SW=q.width;SH=q.height;sc.width=sh.width=SW*d;sc.height=sh.height=SH*d;s.setTransform(d,0,0,d,0,0);s2.setTransform(d,0,0,d,0,0);
+}
+function column(x0,x1,h,c,glyph){
+  if(x1<0||x0>W)return;
+  const y=Hh-h;g.fillStyle=c[0];g.fillRect(x0,y,x1-x0,h);
+  g.fillStyle=c[1];g.fillRect(x0,y,x1-x0,2);
+  g.fillStyle=c[2];g.fillRect(x1-1,y+2,1,h);
+  for(let k=Hh-3;k>y+12;k-=4)g.fillRect(x0,k,x1-x0,1);
+  if(glyph){g.fillStyle=glyph=='e'?'#2a0d0b':'#fff';const gx=x0+3;
+    GL[glyph].forEach((r,j)=>{for(let i=0;i<5;i++)if(r[i]=='#')g.fillRect(gx+i,y+4+j,1,1)})}
+}
+// the snail: b body, o outline; its shell is the power gauge
+const SNAIL=['.............o..o.','....oooo....obooo','..oossssoo..obobo','..ossssssso.obobo','.ossssssssoobbbbo','.ossssssssobbbobo','.ossssssssobbbbbo','.ossssssssobbbbo.','..ossssssoobbbo..','.oboossoobbbbbo..','obbbbbbbbbbbbo...','ooooooooooooo....'];
+const SPIRAL=[[4,3],[5,3],[6,3],[7,4],[7,5],[7,6],[6,7],[5,7],[4,6],[4,5],[5,5]];
+function snail(x,y,pw){
+  const top=2,rows=8,f=!pw?rows:pw.go?rows:Math.floor(pw.p*rows),on=!pw||pw.full?'#fff':pw.go?GO:'#f0e05a';
+  SNAIL.forEach((r,j)=>{for(let i=0;i<r.length;i++){const c=r[i];if(c=='.')continue;
+    g.fillStyle=c=='o'?'#2a0d0b':c=='b'?'#ffdfae':j-top>=rows-f?on:'#7a4a3c';g.fillRect(x+i,y+j,1.02,1.02)}});
+  g.fillStyle='#2a0d0b';for(const [i,j] of SPIRAL)g.fillRect(x+i,y+j,1.02,1.02);
+}
+function drawGame(b){
+  const n=SKY.length;for(let i=0;i<n;i++){g.fillStyle=SKY[i];g.fillRect(0,Math.floor(i*Hh/n),W,Math.ceil(Hh/n)+1)}
+  const ph=((b%1)+1)%1,sun=Math.round(Math.min(Hh*.2,17)+(calm?0:2*(1-Math.min(1,ph*4)))),sx=Math.round(W*.74),sy=Math.round(Hh*.36);
+  g.fillStyle='#f6b23c';                         // the sun pulses on every beat
+  for(let j=-sun;j<=sun;j+=3){const w=Math.round(Math.sqrt(sun*sun-j*j));g.fillRect(sx-w,sy+j,2*w,2)}
+  const sn=v=>Math.round(v*S)/S,px=Math.round(W*.28),cam=sn(b*PPB),X=t=>px+Math.round(t*PPB)-cam,y=yNow(b),pw=power(b);
+  const me=()=>{const blink=R.cur>=0&&R.notes[R.cur].res<0&&!R.fall&&!R.arc&&b<R.notes[R.cur].back+.5&&(b*12|0)%2;
+    if(blink)return;
+    const t=b-R.fx,q=sn(Hh-y);snail(px-8,q-12,pw);
+    if(t>=0&&t<.18){const o=sn(t*50);g.fillStyle='#fff';g.fillRect(px-8-o,q-2,2,2);g.fillRect(px+7+o,q-2,2,2);g.fillRect(px-6-o,q-5-o/2,1,1);g.fillRect(px+7+o,q-5-o/2,1,1)}};
+  if(R.fall)me();                                // falls behind the columns
+  column(X(-9),X(LEAD+R.g0),H(0),['#5a1a12','#f1a06a','#3a100c']);
+  R.notes.forEach((m,i)=>{const z=R.notes[i+1];column(X(m.b+G1),X(m.b+m.d+(z?R.g0:9)),H(m.k),m.res<0?['#6b5a56','#b5a29c','#463a37']:COL[m.c],m.c)});
+  const fx=X(R.end);
+  if(fx<W+20){g.fillStyle='#fff';g.fillRect(fx,Hh-H(0)-26,2,26);for(let i=0;i<12;i++){g.fillStyle=(i+(i/4|0))%2?'#fff':'#2a0d0b';g.fillRect(fx+2+(i%4)*3,Hh-H(0)-26+(i/4|0)*3,3,3)}}
+  if(!R.fall)me();
+  if(pw){                                        // power bar; the green end is strong enough to reach
+    const w=Math.min(W-16,150),x=Math.round((W-w)/2),q=Math.ceil(32/K),i=w-4,zw=Math.round(i*pw.zone);
+    g.fillStyle=pw.spent?'#b5a29c':'#fff';g.fillRect(x,q,w,9);g.fillStyle='#2a0d0b';g.fillRect(x+1,q+1,w-2,7);
+    g.fillStyle='#1d5c3c';g.fillRect(x+2+i-zw,q+2,zw,5);
+    g.fillStyle=pw.full?'#fff':pw.go?GO:'#f0e05a';g.fillRect(x+2,q+2,Math.round(i*pw.p),5);
+  }
+}
+
+// ---------- drawing: the score, engraved ----------
+const INK='#171312',OK='#0c7a5b',BAD='#c8201a';
+function head(x,y,r,c,hollow){
+  s.fillStyle=c;s.beginPath();s.ellipse(x,y,r*1.22,r*.86,-.38,0,7);s.fill();
+  if(hollow){s.fillStyle='#fff';s.beginPath();s.ellipse(x,y,r*1.02,r*.42,-.62,0,7);s.fill()}
+}
+function engrave(b){
+  s.fillStyle='#fff';s.fillRect(0,0,SW,SH);head1=null;
+  const wide=SW>=640,rows=wide?1:2,rh=SH/rows,bars=(R.end-LEAD)/4,p=b-LEAD;
+  const pair=Math.max(0,Math.min(Math.ceil(bars/2)-1,Math.floor((p+.1)/8)));
+  const r=Math.max(3.6,Math.min(wide?7.5:6,rh*.075)),stem=r*6,cl=12+r*5.4;
+  const span=(SW-cl-10)/(wide?18.4:9.2),gap=span*.6,pad=span*.55;   // gap = extra room around each barline
+  for(let q=0;q<rows;q++){
+    const y=rh*q+rh*.56;
+    s.fillStyle=INK;s.fillRect(8,y-.6,SW-16,1.2);
+    s.fillRect(12,y-r*1.7,r*.65,r*3.4);s.fillRect(12+r*1.2,y-r*1.7,r*.65,r*3.4);   // percussion clef
+    s.font='bold '+r*3.1+'px Georgia,"Times New Roman",serif';s.textAlign='center';s.textBaseline='alphabetic';
+    s.fillText('4',12+r*3.5,y-r*.25);s.fillText('4',12+r*3.5,y+r*2.35);
+  }
+  for(let slot=0;slot<2;slot++){                 // the finished half is replaced by what comes next
+    const pr=pair%2==slot?pair:pair+1;if(pr*2>=bars)continue;
+    const y=rh*(wide?0:slot)+rh*.56,x0=cl+pad+(wide?slot*(8*span+2*gap):0),X=t=>{const u=t-pr*8,k=Math.floor(u/4);return x0+u*span+gap*(k+Math.max(0,(u-k*4-3.5)*2))};
+    for(let k=1;k<=2;k++){const bx=X(pr*8+k*4)-pad,last=pr*2+k==bars;s.fillStyle=INK;
+      s.fillRect(bx-(last?5:.7),y-r*2.2,1.4,r*4.4);if(last)s.fillRect(bx-2,y-r*2.2,3.5,r*4.4)}
+    if(pr==pair)head1={X,y:y-stem-r*1.2,w:r*3,h:stem+r*5.4};
+    const ns=R.notes.filter(m=>m.b-LEAD>=pr*8&&m.b-LEAD<pr*8+8);
+    ns.forEach((m,i)=>{
+      const t=m.b-LEAD,x=X(t),c=m.res>0?OK:m.res<0?BAD:INK,sx=x+r*1.08,ty=y-stem;
+      head(x,y,r,c,m.c=='h');
+      s.fillStyle=c;s.fillRect(sx-.8,ty,1.6,stem-r*.3);
+      if(m.c=='e'){
+        const on=t%1==0,z=ns[i+1],a=ns[i-1];
+        if(on&&z&&z.c=='e')s.fillRect(sx-.8,ty,(z.b-m.b)*span+1.6,r*.95);
+        else if(on||!a||a.c!='e'||a.b!=m.b-.5){   // flag
+          s.beginPath();s.moveTo(sx,ty);s.bezierCurveTo(sx+r*.3,ty+r*1.5,sx+r*2.3,ty+r*1.9,sx+r*1.3,ty+r*4);
+          s.bezierCurveTo(sx+r*1.7,ty+r*2.6,sx+r*.5,ty+r*2,sx,ty+r*1.7);s.fill()}
+      }
+      s.font='bold 13px Arial,sans-serif';s.textAlign='center';s.textBaseline='top';
+      s.fillText(m.res<0?'×':t%1?'&':t%4+1,x,y+r*2.1);
+    });
+    if(!R.demo){s.fillStyle='#2547b8';for(const t of R.taps){const u=t-LEAD;if(u>=pr*8-.4&&u<pr*8+7.7)s.fillRect(X(u)-1,y+r*1.1,2,r*.9)}}
+  }
+}
+
+function drawScore(b){
+  const p=b-LEAD,k=[Math.floor((p+.1)/8),R.i,R.taps.length,R.t0,R.demo].join();
+  if(k!=key){key=k;engrave(b)}
+  s2.globalCompositeOperation='source-over';s2.drawImage(sh,0,0,SW,SH);
+  if(head1&&p<R.end-LEAD){s2.globalCompositeOperation='multiply';s2.fillStyle='#f7d3b0';s2.fillRect(head1.X(Math.max(p,-.3))-head1.w/2,head1.y,head1.w,head1.h)}
+}
+// ---------- loop ----------
+const put=(id,v)=>{const e=$(id);if(e.textContent!==v)e.textContent=v};
+function frame(){
+  requestAnimationFrame(frame);
+  if(R.done)return;
+  if(!R.demo)sync();
+  let b=beatAt(performance.now()/1000);
+  if(R.demo&&(calm||R.hold))b=LEAD+.6;
+  if(!R.demo){put('big',b>=0&&b<3.9?String(Math.floor(b)+1):'');put('stat',R.errs.length+' / '+R.notes.length+' notes')}
+  step(b);drawGame(b);drawScore(b);
+  if(b>R.end+.6){if(R.demo)R=newRun(true);else finish()}
+}
+function finish(){
+  R.done=true;hush();$('alt').hidden=true;const n=R.notes.length,h=R.errs.length,pc=Math.round(100*h/n),pass=pc>=80;
+  const m=h?R.errs.reduce((a,c)=>a+c,0)/h:0,sd=h>1?Math.sqrt(R.errs.reduce((a,c)=>a+(c-m)**2,0)/(h-1)):0;
+  const old=save.best[save.lev]||0;save.best[save.lev]=Math.max(old,pc);
+  $('ct').textContent=pass?'Level clear':'Try again';
+  $('c1').textContent=h+' of '+n+' notes'+(R.early?', '+R.early+' too early':'')+(R.extra?', '+R.extra+' extra tap'+(R.extra>1?'s':''):'')+'. '+(pass?'':'80% clears the level. ')+'Best: '+save.best[save.lev]+'%.';
+  $('c2').textContent=h>1?'Average '+Math.abs(Math.round(m))+' ms '+(m<0?'early':'late')+', spread ±'+Math.round(sd)+' ms.':'If you tapped in time and still missed, set up the timing below.';
+  const f=$('fix');f.hidden=!(h>=8&&Math.abs(m)>=20);f.textContent='Cancel that '+Math.abs(Math.round(m))+' ms offset';
+  f.onclick=()=>{save.cal+=m/1000;keep();f.hidden=true;$('c2').textContent='Timing adjusted for the next run.'};
+  if(pass&&save.lev<4)save.lev++;
+  keep();$('card').hidden=false;say('');ui(pass&&save.lev?'Play next':'Play again');
+}
+function ui(t){$('play').textContent=t;$('lev').innerHTML=LEVELS.map((l,i)=>'<option value="'+i+'">'+l[0]+(save.best[i]?' · '+(+save.best[i])+'%':'')+'</option>').join('');$('lev').value=save.lev;$('bpm').textContent=save.bpm+' bpm'}
+function stop(){job++;C=null;hush();R=newRun(true);$('card').hidden=true;put('big','');put('stat','Demo');say('Tap when the power bar is full');ui('Play')}
+async function ready(msg){                        // shared start: returns false if stopped or blocked meanwhile
+  stop();const me=job;R.hold=true;say(msg);$('play').textContent='Stop';$('play').blur();
+  try{await audio()}catch(e){if(me==job){stop();say('No sound yet. Press Play again')}return false}
+  return me==job;
+}
+async function start(){
+  if(!save.set)return setup();
+  if(!await ready('Get ready'))return;
+  const r=newRun(false);r.t0=ctx.currentTime+.25;clicks(r.t0,r.spb,r.end);R=r;say('Listen: 1 2 3 4, then tap');
+}
+// timing setup: 4 clicks to listen, 8 to tap; the usual gap between click and tap is this device's delay
+async function setup(){
+  if(!await ready('Get ready'))return;
+  const me=job,spb=2/3,f=$('fix'),a=$('alt');
+  C={t0:ctx.currentTime+.4,taps:[]};clicks(C.t0,spb,12);say('');
+  put('ct','Timing setup');put('c1','Listen to 4 clicks, then tap anywhere with the next 8.');put('c2','Follow the sound, not the screen.');
+  f.hidden=a.hidden=true;$('card').hidden=false;
+  await wait((.4+11.8*spb)*1000+400);if(me!=job)return;
+  const lo=-.15,d=C.taps.filter(t=>t>3.6*spb).map(t=>((t-lo)%spb+spb)%spb+lo).sort((x,y)=>x-y);
+  C=null;hush();
+  const m=d[d.length>>1],near=d.filter(x=>Math.abs(x-m)<.08);
+  a.hidden=f.hidden=false;a.textContent='Play without setup';a.onclick=()=>{save.set=1;keep();start()};
+  if(near.length<6){
+    put('c1',d.length<6?'I only caught '+d.length+' taps.':'Those taps were too uneven to measure.');put('c2','Try once more, tapping steadily with the clicks.');
+    f.textContent='Try again';f.onclick=setup;ui('Stop');return}
+  save.cal=near.reduce((x,y)=>x+y,0)/near.length;save.set=1;keep();
+  put('c1','Done. Your taps land '+Math.abs(Math.round(save.cal*1000))+' ms '+(save.cal<0?'before':'after')+' the click, and the game now allows for that.');put('c2','');
+  a.hidden=true;f.textContent='Start the level';f.onclick=start;
+}
+$('play').onclick=()=>{(R.demo&&!R.hold)||R.done?start():stop()};
+const tap=e=>{
+  let t=performance.now()/1000;const q=e.timeStamp/1000;if(q<=t&&t-q<.25)t=q;
+  if(C){C.taps.push(t+off-lat-C.t0);tone(660,ctx.currentTime,.03,.05);put('c2','Taps: '+C.taps.length);return}
+  if(!R.demo&&!R.done)press(beatAt(t))};
+$('stage').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();tap(e)});
+$('stage').addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{
+  if(!C&&(R.demo||R.done))return;
+  if(e.code=='Escape')return stop();
+  if(e.code=='Space'||e.code=='ArrowUp'){e.preventDefault();if(!e.repeat)tap(e)}});
+addEventListener('keyup',e=>{if(e.code=='Space'&&(C||!R.demo&&!R.done))e.preventDefault()});
+$('lev').onchange=()=>{save.lev=+$('lev').value;keep();stop()};
+const bump=d=>{save.bpm=Math.max(50,Math.min(140,save.bpm+d));keep();stop()};
+$('dn').onclick=()=>bump(-5);$('up').onclick=()=>bump(5);
+$('rst').onclick=setup;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(R.hold||!R.demo&&!R.done))stop()});
+R=newRun(true);ui('Play');size();
+const ro=new ResizeObserver(()=>{size();if(R.done){const b=R.end+.5;drawGame(b);drawScore(b)}});ro.observe($('stage'));
+requestAnimationFrame(frame);
+}
+</script></body></html>
