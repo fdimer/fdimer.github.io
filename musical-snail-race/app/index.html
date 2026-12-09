@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Musical Snail Race</title>
-<meta name="claude:search" content="A one-button musical platformer in Atari style. A pixel snail runs left to right over coloured columns whose lengths are 1/2, 1/4 and 1/8 notes, in time with a 4/4 metronome. The lower third shows the rhythm as a real musical score with a moving playhead. A jump power bar fills over each note; jumping before it is charged falls short. A rhythm game and rhythm reading trainer.">
+<meta name="claude:search" content="A one-button musical platformer in Atari style. A pixel snail runs left to right over coloured columns whose lengths are 1/2, 1/4 and 1/8 notes, in time with a 4/4 metronome. The lower third shows the rhythm as a real musical score with a moving playhead. A jump power bar fills over each note; jumping before it is charged falls short. A rhythm game and rhythm reading trainer from aWkward snail.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
 <style>
@@ -22,6 +22,7 @@ button,select{font:inherit;color:inherit;touch-action:manipulation}
 <style>
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px}
 h1{font-size:15px;font-weight:400;margin:0;line-height:1.3}
+header>div:first-child{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.by{font-size:13px;color:#f1cdb4}
 #stat{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #stage{flex:1;min-height:0;display:flex;flex-direction:column;touch-action:none;cursor:pointer}
 #top{flex:2;min-height:0;position:relative;overflow:hidden;background:#7a1c10}
@@ -37,7 +38,7 @@ h1{font-size:15px;font-weight:400;margin:0;line-height:1.3}
 #card button+button{margin-top:8px}
 #card button{min-height:44px;width:100%;background:none;border:2px solid var(--ink);padding:6px 10px}
 </style>
-<header><h1 class="px">Musical Snail Race</h1><div id="stat" aria-live="off">Demo</div></header>
+<header><div><h1 class="px">Musical Snail Race</h1><span class="by">aWkward snail</span></div><div id="stat" aria-live="off">Demo</div></header>
 <main id="stage" aria-label="Game. Tap, or press Space, on each note.">
   <div id="top"><canvas id="game"></canvas><div id="say" class="px">Tap when the power bar is full</div><div id="big" class="px"></div>
     <div id="card" hidden><h2 class="px" id="ct"></h2><p id="c1"></p><p id="c2"></p><button id="fix" hidden></button><button id="alt" hidden></button></div></div>
@@ -222,10 +223,10 @@ function drawGame(b){
   g.fillStyle='#f6b23c';                         // the sun pulses on every beat
   for(let j=-sun;j<=sun;j+=3){const w=Math.round(Math.sqrt(sun*sun-j*j));g.fillRect(sx-w,sy+j,2*w,2)}
   const sn=v=>Math.round(v*S)/S,px=Math.round(W*.28),cam=sn(b*PPB),X=t=>px+Math.round(t*PPB)-cam,y=yNow(b),pw=power(b);
-  const me=()=>{const blink=R.cur>=0&&R.notes[R.cur].res<0&&!R.fall&&!R.arc&&b<R.notes[R.cur].back+.5&&(b*12|0)%2;
-    if(blink)return;
+  const me=()=>{const ghost=R.cur>=0&&R.notes[R.cur].res<0&&!R.fall&&!R.arc&&b<R.notes[R.cur].back+.5;
+    g.globalAlpha=ghost?.45:1;
     const t=b-R.fx,q=sn(Hh-y);snail(px-8,q-12,pw);
-    if(t>=0&&t<.18){const o=sn(t*50);g.fillStyle='#fff';g.fillRect(px-8-o,q-2,2,2);g.fillRect(px+7+o,q-2,2,2);g.fillRect(px-6-o,q-5-o/2,1,1);g.fillRect(px+7+o,q-5-o/2,1,1)}};
+    if(t>=0&&t<.18){const o=sn(t*50);g.fillStyle='#fff';g.fillRect(px-8-o,q-2,2,2);g.fillRect(px+7+o,q-2,2,2);g.fillRect(px-6-o,q-5-o/2,1,1);g.fillRect(px+7+o,q-5-o/2,1,1)}g.globalAlpha=1};
   if(R.fall)me();                                // falls behind the columns
   column(X(-9),X(LEAD+R.g0),H(0),['#5a1a12','#f1a06a','#3a100c']);
   R.notes.forEach((m,i)=>{const z=R.notes[i+1];column(X(m.b+G1),X(m.b+m.d+(z?R.g0:9)),H(m.k),m.res<0?['#6b5a56','#b5a29c','#463a37']:COL[m.c],m.c)});
