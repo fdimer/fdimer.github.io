@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ArcDrive</title>
+  <meta name="description" content="ArcDrive: read and write an Acorn Archimedes (RISC OS ADFS) hard disc on a Windows PC. Copy files both ways, read floppy images and RISC OS zip archives, format a disc and set up a boot disc.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+  <style>pre { overflow-x: auto; background: var(--card, rgba(127,127,127,.08)); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; } pre code { background: none; padding: 0; }</style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../personal/">&larr; Miscellaneous projects</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">*CAT</p>
+      <h1>ArcDrive</h1>
+      <p class="lead">An Acorn Archimedes hard disc, opened on a Windows PC. Plug in the CF card or drive from the Archimedes, cancel Windows' offer to format it, and ArcDrive shows the RISC OS disc as a tree of directories. Copy files off it and onto it, then put it back in the Archimedes. No emulator needed.</p>
+    </header>
+
+    <h2>Features</h2>
+    <ul class="features">
+      <li><b>Drives or image files:</b> works straight on a drive Windows calls unformatted, or on a raw image of one</li>
+      <li><b>Copy both ways:</b> files and whole directories, to the PC and onto the disc; RISC OS file types, load and execution addresses and dates are kept as <code>name,xxx</code> endings, the same convention emulators use</li>
+      <li><b>Floppy images:</b> reads ADFS S, M, L, D, E and F images (.adf, .adl) and copies them onto the hard disc</li>
+      <li><b>RISC OS zip archives:</b> unpacked directly, so the file types inside survive; unzipping them on Windows loses the types and the programs stop running</li>
+      <li><b>Format:</b> makes a blank RISC OS disc on a drive or a new image file, with the method Acorn's HForm and Watford's IDEForm use</li>
+      <li><b>Boot disc setup:</b> copies a !Boot (such as UniBoot) from a folder or a zip, sets the disc name and whether !Boot runs at start-up</li>
+      <li><b>Careful writing:</b> new data goes into free space first, then both copies of the map, then the directory; every write is read back and compared</li>
+      <li><b>Undo:</b> each map and directory sector is saved before it is first changed, and one button puts the disc back as it was at the start of the session</li>
+      <li><b>Check disc:</b> verifies the map, its checksums and every directory without changing anything</li>
+    </ul>
+
+    <h2>Quick start</h2>
+    <p>Needs Windows 10 or 11 and Python 3. Double-click <code>ArcDrive.bat</code> (it asks for administrator rights, which Windows requires for direct access to a drive), then "Open drive...". For an image file:</p>
+<pre><code>python arcdrive.py disc.img        the window
+python adfs.py info disc.img       what is on it
+python adfs.py check disc.img      check the map and directories
+python adfs.py extract disc.img out    copy everything to a folder</code></pre>
+
+    <h2>What it supports</h2>
+    <p>Hard discs in the format RISC OS 3 uses (FileCore "new map", E format, names up to 10 characters), up to the 512 MB that RISC OS 3.1 can address. It was developed against a disc from an A3000 with a Watford IDE interface: a disc it formats has the same boot block, byte for byte, as one made by Watford's own formatter, and after ArcDrive wrote to the real card, RISC OS's <code>*CheckMap</code> reported the map good. Long-filename (E+/F+) discs are not supported yet, and new files each take the disc's minimum allocation, where RISC OS would pack small ones together.</p>
+
+    <h2>Source</h2>
+    <p>Python, standard library only (tkinter for the window). Built with Claude Code.</p>
+    <a class="button secondary" href="https://github.com/fdimer/acorn-archimedes-drive">View on GitHub</a>
+
+    <footer><a href="../personal/">&larr; Back to miscellaneous projects</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>
