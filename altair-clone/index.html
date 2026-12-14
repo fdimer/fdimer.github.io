@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Altair 8800 clone</title>
+  <meta name="description" content="An Altair 8800 built from the 1975 MITS circuits on new PCBs: S-100 backplane, 8080 CPU card, 16K memory, 2-port serial and a front panel with lamps and switches. KiCad files, Gerbers and the scripts that generate them.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../personal/">&larr; Miscellaneous projects</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">EXAMINE &middot; DEPOSIT &middot; RUN</p>
+      <h1>Altair 8800 clone</h1>
+      <p class="lead">An Altair 8800 in hardware: the 1975 MITS circuits, drawn again from the original schematics and laid out on new PCBs. An S-100 backplane, an 8080 CPU card, memory, serial ports and a front panel with the lamps and switches, each a separate board.</p>
+    </header>
+
+    <figure class="fig"><img src="faceplate.png" width="1437" height="976" alt="The faceplate: status, data and address lamps, sixteen address switches, the control switches and a window for the display"><figcaption>The faceplate, drawn as a PCB with black mask and white legend. The window at the bottom right is for the hex display.</figcaption></figure>
+
+    <p><b>Status: a build in progress.</b> All six boards are designed and pass their checks, and the CPU card is being made. Nothing has been powered up yet, so treat the files as untested until this page says otherwise.</p>
+
+    <h2>The boards</h2>
+    <ul class="features">
+      <li><b>Backplane:</b> eight S-100 slots with all 100 lines bussed and named as in the MITS drawings. Power comes from an ATX supply, with a buck module making the 8 V rail; fuses, a lamp per rail and a current monitor</li>
+      <li><b>CPU card:</b> the 8080A with its 8212 status latch, bus buffers and 2 MHz clock, after MITS 880-101 to 880-103. 10 x 5 inches plus the edge connector</li>
+      <li><b>Memory card:</b> 16K of static RAM after the 88-16MCS, with its 32 obsolete 4K x 1 chips replaced by eight 6116s</li>
+      <li><b>Serial card:</b> two 6850 ports after the 88-2SIO, with RS-232 and 5 V TTL headers on each, and a choice of the original baud-rate chips or a 74HC4060</li>
+      <li><b>Front panel:</b> the lamps, switches and TTL control logic after MITS 880-104 to 880-106: RUN/STOP, SINGLE STEP, EXAMINE, DEPOSIT, PROTECT and the sense switches. Added: an ATmega328P that shows address and data in hex on a VFD module and watches the supply rails</li>
+      <li><b>Bus tap card:</b> the original panel was wired straight to the bus; here a card in any slot takes its signals to two ribbon cables and makes the panel's 5 V</li>
+    </ul>
+
+    <h2>How it was made</h2>
+    <p>Nothing is drawn by hand. Each board is a set of Python scripts that write the KiCad schematic and netlist, place the parts, route the tracks (Freerouting, then a maze router for what is left) and write the Gerbers, drill file and parts list. Change the script, not the drawing.</p>
+    <p>Every schematic is checked by script: each pin labelled and no net with a single pin; on the boards with logic, one driver per net and every input driven or pulled up. Each finished PCB is then checked for clearance and connectivity. The front panel's logic is also run gate by gate against a model of the 8080 bus, through power-on, EXAMINE, DEPOSIT, a short program keyed in with DEPOSIT NEXT, RUN, STOP and SINGLE STEP: 22 checks, all passing. That proves the logic, not the nanosecond timing; the real boards will do that.</p>
+
+    <figure class="fig"><img src="cpu-card.png" width="1200" height="652" alt="The CPU card's top copper: tracks from the chips down to the 100 gold fingers of the S-100 edge connector"><figcaption>The CPU card, top copper. The tracks stop short of the gold fingers so nothing crosses the edge connector.</figcaption></figure>
+
+    <h2>Where it differs from the original</h2>
+    <ul class="features">
+      <li><b>Power:</b> ATX &plusmn;12 V on the bus's &plusmn;16 V lines, so cards that regulated those down take a link instead</li>
+      <li><b>Parts you can still buy:</b> 6116 RAMs for the 4200s, 74LS for most of the TTL, DIP switches where the originals had solder pads</li>
+      <li><b>Bring-up helpers:</b> a jumper on the memory card lets it be written with only the CPU card in, before the front panel exists</li>
+      <li><b>The same software:</b> the serial card sits at the standard 2SIO address, the one my <a href="../altair/">Altair 8800 emulator</a> uses, so programs tried there should run here</li>
+    </ul>
+
+    <h2>Files</h2>
+    <p>One folder per board, each with its scripts, KiCad schematic and PCB, Gerbers, parts list and a README that explains the circuit and lists every change from the MITS original. The MITS schematic scans used as references are not included. Built with Claude.</p>
+    <a class="button secondary" href="https://github.com/fdimer/altair-clone">View on GitHub</a>
+
+    <footer><a href="../personal/">&larr; Back to miscellaneous projects</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>
