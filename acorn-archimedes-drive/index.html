@@ -41,7 +41,7 @@ python adfs.py check disc.img      check the map and directories
 python adfs.py extract disc.img out    copy everything to a folder</code></pre>
 
     <h2>What it supports</h2>
-    <p>Hard discs in the format RISC OS 3 uses (FileCore "new map", E format, names up to 10 characters), up to the 512 MB that RISC OS 3.1 can address. It was developed against a disc from an A3000 with a Watford IDE interface: a disc it formats has the same boot block, byte for byte, as one made by Watford's own formatter, and after ArcDrive wrote to the real card, RISC OS's <code>*CheckMap</code> reported the map good. Long-filename (E+/F+) discs are not supported yet, and new files each take the disc's minimum allocation, where RISC OS would pack small ones together.</p>
+    <p>Hard discs in the format RISC OS 3 uses (FileCore "new map", E format, names up to 10 characters), up to the 512 MB that RISC OS 3.1 can address. It was developed against a disc from an A3000 with a Watford IDE interface: a disc it formats has the same boot block, byte for byte, as one made by Watford's own formatter, and after ArcDrive wrote to the real card, RISC OS's <code>*CheckMap</code> reported the map good. Small files are packed into their directory's space, as RISC OS does it, which keeps file opening fast on the Archimedes. Long-filename (E+/F+) discs are not supported yet.</p>
 
     <h2>Source</h2>
     <p>Python, standard library only (tkinter for the window). MIT licence. Built with Claude Code.</p>
