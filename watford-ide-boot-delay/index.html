@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watford IDE boot delay issue</title>
+  <meta name="description" content="Why an Acorn A3000 with a Watford Electronics IDE interface took half a minute to start from a CompactFlash card, or reported Drive not ready: the CF adapter's LED circuit held the IDE slave-present line low. How it was found and fixed.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../personal/">&larr; Miscellaneous projects</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">*IDEDRIVES</p>
+      <h1>Watford IDE boot delay issue</h1>
+      <p class="lead">An Acorn A3000 with a Watford Electronics internal IDE interface and a CompactFlash card in place of its hard disc either stopped at start-up with "Drive not ready" or sat silent for about half a minute before booting. The cause was not the card, the disc format or the interface: the CF adapter's LED circuit was holding one IDE line low, and that made the card wait for a second drive that was not there. Removing two transistors from the adapter fixed it.</p>
+    </header>
+
+    <h2>The setup</h2>
+    <ul class="features">
+      <li><b>Computer:</b> Acorn A3000, RISC OS 3.10</li>
+      <li><b>Interface:</b> Watford Electronics internal IDE, IDEFS 2.10 (07 May 1992), with a 44-pin 2 mm connector for a 2.5-inch drive</li>
+      <li><b>Card:</b> Cactus Technologies 303 series industrial CompactFlash, 1 GB (2030 cylinders, 16 heads, 63 sectors)</li>
+      <li><b>Adapter:</b> an unbranded board marked "CF-IDE44/2.0mm ADAPTER V.B1", with a "close = master" jumper, two LEDs and a panel LED output</li>
+    </ul>
+    <figure class="fig">
+      <img src="board.jpg" width="720" alt="The CF adapter and its 1 GB card plugged into the Watford IDE board, beside the interface's ROM and its unpopulated 40-way header">
+      <figcaption>The adapter on the Watford board. The red two-pin header at bottom left is PL3, for a drive activity lamp.</figcaption>
+    </figure>
+
+    <h2>Symptoms</h2>
+    <ul class="features">
+      <li><b>From cold:</b> "Drive not ready" on the black start-up screen, with IDEForm's Ready time-out at 1 second</li>
+      <li><b>With Ready at 0</b> (the ROM then allows 15 seconds): the machine booted, but only after two silent waits of about 16 to 18 seconds each</li>
+      <li><b>With Ready at 3:</b> "Drive not ready" again. With 30 it booted from cold</li>
+      <li><b>Once running:</b> the disc was fine. <code>*Cat</code>, <code>*CheckMap</code> and file access all worked, and Ctrl-Break restarted without the error</li>
+      <li><b>The adapter's LED</b> was lit all the time</li>
+      <li><b>The machine's original drive,</b> a 20 MB Conner CP2024 on the same interface, booted quickly</li>
+    </ul>
+
+    <h2>What it was not</h2>
+    <p>Each of these was suspected and ruled out, and is listed to save the next person the time.</p>
+    <ul class="features">
+      <li><b>The disc format:</b> a card formatted on the Archimedes itself was just as slow as one formatted on a PC</li>
+      <li><b>How the files were laid out</b> on the disc</li>
+      <li><b>Dry solder joints:</b> reflowing the interface and the adapter changed nothing</li>
+      <li><b>The card's firmware or design:</b> the manufacturer's manual gives reset to ready as 35 ms typical</li>
+      <li><b>The master/slave jumper:</b> it was set correctly, and the card did come up as the master</li>
+    </ul>
+
+    <h2>The cause</h2>
+    <p>Two IDE signals are involved, and only one of them has a jumper. The jumper (CSEL) tells the card whether it is the master or the slave. A different line, DASP, pin 39 of the IDE connector and pin 45 of the CF card, tells a master whether a slave is also on the cable: after every reset a slave pulls DASP low to announce itself, the master looks at the line, and if it is low the master waits for the slave to finish its self-test before it reports ready. The ATA standard allows that wait to last up to 31 seconds.</p>
+    <p>DASP is also the line that drives an activity lamp, and that is where this adapter goes wrong. Its two LED driver transistors have their bases fed from DASP. Nothing on the Watford board pulls the line up, so the transistors hold it at about 0.7 V, which a card reads as low. The card concludes that a slave is fitted and waits for it after every reset, until it gives up.</p>
+    <p>The Watford ROM resets the drive at start-up and then waits for it to report ready before each of the commands that set it up. It waits for the Ready time set in IDEForm (0 means 15 seconds), then selects the drive and looks once more. That explains every symptom: with a short Ready time the card is still waiting for its slave and the ROM reports "Drive not ready"; with a long one the card gives up first and the boot continues, after a silent wait for each of those commands. A drive of the Conner's age uses pin 39 only for its lamp and does not look for a slave on it, so it was never affected.</p>
+    <p>An adapter like this can go unnoticed elsewhere. Many cards do not wait long for a slave, and a PC's start-up is slow and patient enough to hide the delay. This card follows the standard closely, and this ROM waits only as long as it is told to.</p>
+
+    <h2>How it was found</h2>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Measurement on IDE pin 39</th><th>Reading</th><th>What it shows</th></tr>
+      <tr><td>Adapter fitted, power on, with or without the CF card</td><td>0.7 V</td><td>The line is held low, and not by the card</td></tr>
+      <tr><td>Adapter removed, power on</td><td>about 0 V</td><td>The Watford board has no pull-up on the line</td></tr>
+      <tr><td>Watford board alone, power off, diode test to ground</td><td>open both ways</td><td>Nothing on the interface clamps the line</td></tr>
+      <tr><td>Adapter alone, pin 39 to the transistor pads</td><td>connected to both base legs</td><td>The LED drivers are on DASP</td></tr>
+      <tr><td>After removing both transistors, card fitted, power on</td><td>3.5 V</td><td>The card now pulls the line up itself</td></tr>
+    </table></div>
+    <p>On the Watford board, one pin of PL3 is connected straight to pin 39: PL3 is the header for a drive activity lamp, with the 180 Ω resistor beside it in series. The interface also has an unpopulated 40-way header beside the 2 mm connector, and its pads are a convenient place to measure: pin 1 is the square pad, pin 39 is the last pad of the same column, and pin 40, next to it, is ground.</p>
+
+    <h2>The fix</h2>
+    <figure class="fig">
+      <img src="transistors.jpg" width="360" alt="A corner of the adapter: two small three-legged transistors above a resistor pack marked 102, with red marks on one leg of each transistor and on the header pin for IDE pin 39">
+      <figcaption>The two transistors at the corner of the adapter. The marked legs are the ones fed from pin 39, the marked header pin.</figcaption>
+    </figure>
+    <ol>
+      <li>Remove the two small transistors next to the resistor pack marked 102 (lifting the marked leg of each would do the same). The adapter loses its LEDs and nothing else.</li>
+      <li>Check that no solder bridges are left on the empty pads.</li>
+      <li>With the adapter and card fitted and the power on, measure pin 39. It should be well above 2 V.</li>
+      <li>Set Ready back to 0 in IDEForm's Configure IDE Drives window and start the machine from cold.</li>
+    </ol>
+    <p>After the change the A3000 boots from cold without a pause. An LED on PL3 would now work as a drive lamp again, driven by the card.</p>
+    <p>Two things not to do. Do not bridge PL3 with a plain jumper to pull the line up: the card would then have to sink about 25 mA through 180 Ω whenever it signals activity, about twice what the ATA standard asks of that output. And do not take a low reading on pin 39 with the card removed as a fault: with nothing to pull it up, the line simply floats.</p>
+
+    <h2>If you have the same symptoms</h2>
+    <p>The quick test is a voltmeter on IDE pin 39 with the drive fitted and the machine idle. Near 5 V, or anything above about 2.4 V, is healthy. Under a volt means something is holding the slave-present line low, and an always-lit LED on a CF adapter is the usual sign. A second test that separates the card from the adapter is to try another CF card in the same adapter.</p>
+
+    <h2>A related error: disc error 16</h2>
+    <p>While this was being investigated, the original Conner drive gave "Disc error 16" on every access. Error 16 is the drive reporting "sector ID not found". The Watford ROM works out cylinder, head and sector from the shape recorded on the disc when it was formatted, but with "set parameter" ticked in IDEForm it also tells the drive to use the shape entered in IDEForm. If the two differ, the drive is asked for sectors that do not exist in the shape it has been given; that is the likely reason here, though it was not proved. Unticking "set parameter" left the Conner in its native shape (653 cylinders, 2 heads, 32 sectors), which matched the disc, and the error went away.</p>
+
+    <h2>Sources</h2>
+    <p>The behaviour of the Watford ROM comes from reading a disassembly of the interface's own ROM. The card's timing and its CSEL, DASP and PDIAG pins are from the <a href="https://www.cactus-tech.com/wp-content/uploads/2019/03/CT_PM_CF_3XX_2.7.pdf">Cactus Technologies 3XX series product manual</a>. No schematic for the adapter was found; its circuit was traced with a meter. Worked through with Claude.</p>
+
+    <footer><a href="../personal/">&larr; Back to miscellaneous projects</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>
