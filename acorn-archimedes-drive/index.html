@@ -27,6 +27,9 @@
       <li><b>Floppy images:</b> reads ADFS S, M, L, D, E and F images (.adf, .adl) and copies them onto the hard disc</li>
       <li><b>RISC OS zip archives:</b> unpacked directly, so the file types inside survive; unzipping them on Windows loses the types and the programs stop running</li>
       <li><b>Format:</b> makes a blank RISC OS disc on a drive or a new image file, with the method Acorn's HForm and Watford's IDEForm use</li>
+      <li><b>Long PC names:</b> a name longer than RISC OS's 10 characters becomes its first letter and a number (<code>b_1</code>, <code>b_2</code>), so names that would collide when cut stay apart; a text file, <code>LongNames</code>, lists the originals</li>
+      <li><b>Archives inside folders:</b> zip archives and floppy images found in a folder you add can each be unpacked into a directory of their own</li>
+      <li><b>A second disc on a big card:</b> formats and uses the part of a card beyond 512 MB as a second RISC OS disc, for an interface whose ROM presents it as another drive</li>
       <li><b>Boot disc setup:</b> copies a !Boot (such as UniBoot) from a folder or a zip, sets the disc name and whether !Boot runs at start-up</li>
       <li><b>Careful writing:</b> new data goes into free space first, then both copies of the map, then the directory; every write is read back and compared</li>
       <li><b>Undo:</b> each map and directory sector is saved before it is first changed, and one button puts the disc back as it was at the start of the session</li>
@@ -42,6 +45,9 @@ python adfs.py extract disc.img out    copy everything to a folder</code></pre>
 
     <h2>What it supports</h2>
     <p>Hard discs in the format RISC OS 3 uses (FileCore "new map", E format, names up to 10 characters), up to the 512 MB that RISC OS 3.1 can address. It was developed against a disc from an A3000 with a Watford IDE interface: a disc it formats has the same boot block, byte for byte, as one made by Watford's own formatter, and after ArcDrive wrote to the real card, RISC OS's <code>*CheckMap</code> reported the map good. Small files are packed into their directory's space, as RISC OS does it, which keeps file opening fast on the Archimedes. Long-filename (E+/F+) discs are not supported yet.</p>
+
+    <h2>Using the whole of a card bigger than 512 MB</h2>
+    <p>RISC OS 3.1 cannot address more than 512 MB on one disc, so the rest of a 1 GB card is normally wasted. For the Watford Electronics IDE interface with IDEFS 2.10, the repository has a script, <a href="https://github.com/fdimer/acorn-archimedes-drive/blob/main/watford/two_partitions.py"><code>watford/two_partitions.py</code></a>, that makes a changed ROM presenting the card as two drives, <code>:4</code> and <code>:5</code>. The script holds only the changes (160 bytes of new code and three changed instructions), not Watford's ROM: you dump your own 27C256, run the script on the dump, and burn the image it writes. ArcDrive then formats the second part. It has been tried on one A3000 with RISC OS 3.10 and a 1 GB CompactFlash card, where both drives read and write and <code>*CheckMap</code> reports both maps good.</p>
 
     <h2>Source</h2>
     <p>Python, standard library only (tkinter for the window). MIT licence. Built with Claude Code.</p>

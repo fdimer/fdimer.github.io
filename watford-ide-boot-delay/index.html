@@ -88,6 +88,9 @@
     <h2>A related error: disc error 16</h2>
     <p>While this was being investigated, the original Conner drive gave "Disc error 16" on every access. Error 16 is the drive reporting "sector ID not found". The Watford ROM works out cylinder, head and sector from the shape recorded on the disc when it was formatted, but with "set parameter" ticked in IDEForm it also tells the drive to use the shape entered in IDEForm. If the two differ, the drive is asked for sectors that do not exist in the shape it has been given; that is the likely reason here, though it was not proved. Unticking "set parameter" left the Conner in its native shape (653 cylinders, 2 heads, 32 sectors), which matched the disc, and the error went away.</p>
 
+    <h2>Afterwards: both halves of the card</h2>
+    <p>With the delay gone, the same 1 GB card was put to full use. RISC OS 3.1 reaches only the first 512 MB of a disc, so the interface's ROM was changed to present the card as two drives, <code>:4</code> and <code>:5</code>. The changes alone, as a script that applies them to a dump of your own IDEFS 2.10 ROM, are in the <a href="../acorn-archimedes-drive/">ArcDrive</a> repository: <a href="https://github.com/fdimer/acorn-archimedes-drive/blob/main/watford/two_partitions.py"><code>watford/two_partitions.py</code></a>. The ROM itself is not published.</p>
+
     <h2>Sources</h2>
     <p>The behaviour of the Watford ROM comes from reading a disassembly of the interface's own ROM. The card's timing and its CSEL, DASP and PDIAG pins are from the <a href="https://www.cactus-tech.com/wp-content/uploads/2019/03/CT_PM_CF_3XX_2.7.pdf">Cactus Technologies 3XX series product manual</a>. No schematic for the adapter was found; its circuit was traced with a meter. Worked through with Claude.</p>
 
