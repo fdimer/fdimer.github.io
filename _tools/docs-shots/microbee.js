@@ -25,7 +25,7 @@ await p.locator('#beeScreen').screenshot({path:out+'vfault.png'});
 // the chips panel with that fault
 await p.click('.ctile[data-id="MU5"]');await p.waitForTimeout(400);
 await p.click('#btnRun');await p.waitForTimeout(300);
-chk(await S.mark(p,[['#vTiles',1,'tl',-6,-6],['#rTiles',2,'tl',-6,-6],['#chipSel .pinlist',3,'tl',-12,8],['#chipClr',4,'t',0,-2],['#chipClrAll',5,'t',0,-2]]));
+chk(await S.mark(p,[['#vTiles',1,'tl',-6,-6],['#lTiles',2,'tl',-6,-6],['#rTiles',3,'tl',-6,-6],['#eTiles',4,'tl',-6,-6],['#chipSel .pinlist',5,'tl',-12,8],['#chipClr',6,'t',0,-2],['#chipClrAll',7,'t',0,-2]]));
 await S.snap(p,out+'chips.png',await S.clip(p,['#pChips'],10));
 await clean(p);await p.click('#chipClrAll');await p.click('#btnRun');
 // the cassette: SAVE the program, rewind, LOAD it, and take the shot while it loads

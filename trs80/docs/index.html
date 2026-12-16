@@ -31,7 +31,7 @@
             <li><a href="#screen">The screen and the keyboard</a></li>
             <li><a href="#rom">The TRS-80 panel: ROM and RAM</a></li>
             <li><a href="#video">The video circuit</a></li>
-            <li><a href="#memchips">Memory chips and faults</a></li>
+            <li><a href="#memchips">Chips and faults</a></li>
             <li><a href="#cassette">The cassette</a></li>
             <li><a href="#tools">The debugging tools</a></li>
           </ol>
@@ -70,7 +70,7 @@
       <li><b>Toolbar:</b> reset, master reset, clock, step and run as in Z80 Bench, the TRS-80's RESET switch and power switch, and the speed.</li>
       <li><b>Screen:</b> the TRS-80's picture, the keyboard buttons and the typing box.</li>
       <li><b>Video circuit:</b> what the divider chain, the latches and the character generator are doing.</li>
-      <li><b>Memory chips:</b> the seven video RAM chips and eight RAM chips, with their faults.</li>
+      <li><b>Chips:</b> the video RAM and RAM chips, the Level I ROMs, the character generator, the port latch and the keyboard board's chips, with their faults.</li>
       <li><b>TRS-80:</b> the ROM and the amount of RAM.</li>
       <li><b>Cassette:</b> the tape recorder.</li>
       <li><b>Program:</b> assemble or type in your own code, as in Z80 Bench. A program loaded in the ROM area (below 3000h) takes the place of the ROM, as if new chips had been put in.</li>
@@ -129,20 +129,29 @@
       <li><b>Follow the beam:</b> back to the beam after picking a cell.</li>
     </ol>
 
-    <h3 id="memchips">Memory chips and faults</h3>
+    <h3 id="memchips">Chips and faults</h3>
     <figure class="fig wide">
-      <a href="img/chips.png"><img src="img/chips.png" width="900" alt="The memory chips panel: seven video RAM maps, eight RAM maps and the pins of Z61, with six markers"></a>
+      <a href="img/chips.png"><img src="img/chips.png" width="900" alt="The chips panel: seven video RAM maps, eight RAM maps, the ROMs and logic chips and the pins of Z61, with seven markers"></a>
       <figcaption>Z61 selected, with its output (DOUT) held low.</figcaption>
     </figure>
     <ol class="keyed">
       <li><b>Video RAM:</b> the seven 2102 chips, each 1,024 × 1 bit, laid out like the screen (64 × 16), white for 1: Z48, Z47, Z46, Z45, Z61 and Z62 hold bits 0 to 5, Z63 bit 7 (the graphics bit). Z62 (bit 5) is mostly white because a space is 20h.</li>
       <li><b>Z30:</b> bit 6 has no chip; Z30 makes it from bits 5 and 7.</li>
       <li><b>RAM:</b> the eight dynamic RAMs, one per data bit: Z17 D0, Z16 D1, Z18 D2, Z19 D3, Z15 D4, Z20 D5, Z14 D6, Z13 D7. With 4K of RAM they are 4096s (64 × 64 bits); with 16K or 48K, 4116s (128 × 128 bits, 4000h–7FFFh; the Expansion Interface's RAM above has no chips here). Each map runs row by row from 4000h.</li>
+      <li><b>The other chips:</b> Z33 and Z34, the two 2K Level I ROMs (shown when a Level I ROM is loaded; a Level II set sits on its own board, which the handbook does not cover, so it has no chips here); Z29, the MCM6670 character generator; Z59, the 74LS175 latch on port FFh; and the four chips on the keyboard board: Z1 and Z2 (74LS05), which drive the rows, and Z3 and Z4 (74LS368), which read the columns. They have no map.</li>
       <li><b>Pins:</b> click a chip for its pins. Each pin can be OK, Open (lifted: an input floats high), Low or High. An address pin fault makes the chip use the wrong cell (on a dynamic RAM, the pin carries a row bit and a column bit, so two address lines are affected); DIN or DOUT faults change the bit written or read; chip select held high (CE on a 2102, CS on a 4096) or a fault on RAS or CAS takes the chip out of circuit, and its bit reads 1; WE held high loses the writes, held low turns every access into a write. Faults are listed in the Debug panel too, where they can be removed.</li>
       <li><b>Clear this chip</b> removes its faults.</li>
       <li><b>Clear all chip faults.</b></li>
     </ol>
     <p>A video RAM fault changes the picture as well as what the CPU reads. A RAM fault is what the ROM runs into: with Z15 (D4) out of circuit, Level I cannot even start, because its own variables and stack live at 4000h–41FFh in those chips.</p>
+    <p>What a fault does on the other chips (a note under the pins says the same for the chip picked):</p>
+    <ul>
+      <li><b>Z33, Z34 (ROMs):</b> an address or data pin fault as for the RAMs; the chip select (pin 20) held high takes that 2K of BASIC off the bus.</li>
+      <li><b>Z29 (character generator):</b> a stuck address pin shows the wrong characters (A0 high turns H into I); a stuck row select repeats or drops scan lines of every character; a stuck output adds or removes a column of dots; with CS high the outputs float and every character cell becomes a block. Graphics cells do not go through this chip.</li>
+      <li><b>Z59 (port latch):</b> a D input stuck changes what is latched; an output stuck holds the cassette output, the motor relay or the 32/64-character line; with no clock the port keeps its last value, and CLR low puts every output at rest.</li>
+      <li><b>Z1, Z2 (row drivers):</b> an output stuck low keeps its row selected, so that row's keys show up on every row (A is read as A, I, Q and Y at once); stuck high or open, the row's keys are dead.</li>
+      <li><b>Z3, Z4 (column buffers):</b> a column input held low reads as a key down on every row; with the enable (pin 1) high, four data bits float and read as four keys down.</li>
+    </ul>
 
     <h3 id="cassette">The cassette</h3>
     <figure class="fig">
@@ -186,6 +195,7 @@
 
     <h3 id="hw-kbd">Keyboard</h3>
     <p>The keyboard is a switch matrix, not an encoder. Address lines A0–A7 drive its eight rows, and the columns go to the data bus through buffers enabled by KYBD*: reading 3801h returns row 0, 3802h row 1, 3804h row 2 and so on, and an address with several row bits set returns those rows ORed together.</p>
+    <p>The chips are on the keyboard's own board. Z1 and Z2 are 74LS05 open-collector inverters: an address line going high pulls its row low (A0 on Z1 pins 9 and 8, A1 on 1 and 2, A2 on 11 and 10, A4 on 5 and 6, A5 on 3 and 4, A6 on 13 and 12; A3 on Z2 pins 1 and 2, A7 on 3 and 4). The eight columns have 4.7 kΩ pull-ups and are read through Z3 and Z4, 74LS368 inverting buffers switched on by KYBD* on pin 1: a pressed key connects its column to a row that is low, and the buffer turns that into a 1 on the data bus (D0–D3 from Z3, D4–D7 from Z4).</p>
     <div class="tablewrap"><table class="ref">
       <tr><th>Address</th><th>D0</th><th>D1</th><th>D2</th><th>D3</th><th>D4</th><th>D5</th><th>D6</th><th>D7</th></tr>
       <tr><td class="mono">3801h</td><td>@</td><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td><td>F</td><td>G</td></tr>
@@ -219,7 +229,7 @@
       <li><b>Level II</b> loads and is mapped, but has not been tested with a real Level II ROM.</li>
       <li><b>The Expansion Interface:</b> the floppy disk controller, the printer port, the serial port and the 25 ms timer interrupt (48K gives only its RAM).</li>
       <li><b>The lowercase modification</b> and other changes to the board.</li>
-      <li><b>Faults outside the memory chips:</b> the TTL logic (decoders, counters, latches) and the keyboard have no fault menus, and the ROM chips have none yet.</li>
+      <li><b>Faults on the rest of the logic:</b> the address decoders, the divider chain, the video latches, multiplexers and shift registers, the bus buffers and the cassette input stage have no fault menus. A buffer or chip select stuck on (driving the bus all the time) is not modelled.</li>
       <li><b>The sync and the analogue video:</b> the picture is built from the video RAM; the snow is placed from the access timing, three characters wide.</li>
     </ul>
 

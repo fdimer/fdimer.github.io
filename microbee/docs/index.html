@@ -30,7 +30,7 @@
             <li><a href="#page">The page</a></li>
             <li><a href="#screen">The screen and the keyboard</a></li>
             <li><a href="#rom">The MicroBee panel: ROMs and RAM</a></li>
-            <li><a href="#memchips">Memory chips and faults</a></li>
+            <li><a href="#memchips">Chips and faults</a></li>
             <li><a href="#cassette">The cassette</a></li>
             <li><a href="#sound">Sound</a></li>
             <li><a href="#tools">The debugging tools</a></li>
@@ -70,7 +70,7 @@
     <ol class="keyed">
       <li><b>Toolbar:</b> reset, master reset, clock, step and run as in Z80 Bench, the MicroBee's RESET key and power switch, and the speed.</li>
       <li><b>Screen:</b> the MicroBee's picture, the keyboard buttons and the typing box.</li>
-      <li><b>Memory chips:</b> the screen RAM, the programmable character RAM and the core board's RAM chips, with their faults.</li>
+      <li><b>Chips:</b> the RAMs, the character ROM, the EPROM sockets, the 6545, the PIO and the two keyboard chips, with their faults.</li>
       <li><b>MicroBee:</b> the ROMs and the amount of RAM.</li>
       <li><b>Cassette:</b> the tape recorder.</li>
       <li><b>Program:</b> assemble or type in your own code, as in Z80 Bench. With no BASIC ROM, a program loaded at 8000h takes the place of the ROM, as if you had fitted your own EPROM.</li>
@@ -119,19 +119,29 @@
     </ol>
     <p>The ROMs are kept in this browser only. Without a character ROM the screen uses stand-in characters drawn from your browser's own monospace face. Without BASIC, the bench loads a sample program at 8000h that runs on the bare board: it programs the 6545, writes a title and shows the 64 key positions as dots that turn into <code>#</code> while a key is down.</p>
 
-    <h3 id="memchips">Memory chips and faults</h3>
+    <h3 id="memchips">Chips and faults</h3>
     <figure class="fig wide">
-      <a href="img/chips.png"><img src="img/chips.png" width="900" alt="The memory chips panel: two main board RAM maps, eight core board RAM maps and the pins of U5, with five markers"></a>
+      <a href="img/chips.png"><img src="img/chips.png" width="900" alt="The chips panel: two main board RAM maps, the main board's other chips, eight core board RAM maps, seven EPROM sockets and the pins of U5, with seven markers"></a>
       <figcaption>The fault from the picture above, set on the main board's U5.</figcaption>
     </figure>
     <ol class="keyed">
       <li><b>Main board:</b> U5, the screen RAM, and U18, the programmable character RAM, both 6116s (2K × 8).</li>
-      <li><b>Core board:</b> the 6116s that make up the RAM: U1, U3, U5, U6, U8, U9, U10 and U12 for 16K, and U13, U15, U17, U18, U20, U21, U22 and U24 for the second 16K. The core board has a U5 and a U18 of its own; they are different chips from the main board's.</li>
+      <li><b>Main board, the other chips:</b> U13, the character ROM (a 2516, 2K); U9, the 6545 CRT controller; U1, the Z80 PIO; and the two keyboard chips, U4 (74LS151, picks a row) and U7 (74LS156, pulls a column low). They have no map: a ROM's bits are its contents, and the others hold none.</li>
+      <li><b>Core board RAM:</b> the 6116s that make up the RAM: U1, U3, U5, U6, U8, U9, U10 and U12 for 16K, and U13, U15, U17, U18, U20, U21, U22 and U24 for the second 16K. The core board has a U5 and a U18 of its own; they are different chips from the main board's.</li>
+      <li><b>Core board EPROM sockets:</b> seven 2732s (4K each) from 8000h: U25, U27, U28 and U30 for BASIC, U31 and U33 for EDASM, U34 for the network ROM. A socket with nothing loaded is shown as empty.</li>
       <li><b>Pins:</b> the selected chip's pins in package order, each with a menu: OK, Open (the pin is lifted; an input then floats high), Low or High.</li>
       <li><b>Clear this chip</b> removes the selected chip's faults.</li>
       <li><b>Clear all chip faults</b> removes them all.</li>
     </ol>
     <p>Each map shows a chip's 2,048 bytes as bits, 16 bytes to a row with bit 7 on the left, and is redrawn as the machine runs. An address pin fault makes the chip use the wrong cell; a data pin fault changes that bit on reads and writes; CE or OE held high takes the chip off the bus (it reads FFh), and WE held high stops writes. A fault on the first core board RAM, where BASIC keeps its own variables and the stack begins, usually stops the machine from starting at all.</p>
+    <p>What a fault does on the other chips (a note under the pins says the same for the chip picked):</p>
+    <ul>
+      <li><b>EPROMs and the character ROM:</b> as for the RAMs, without the writes. A fault on U13 changes the shapes on the screen and what the Z80 reads at F000h while the latch is set.</li>
+      <li><b>6545 (U9):</b> CS high, E not moving or RESET low take it off the bus, and its ports read FFh. With no CLK, or RESET low, nothing is scanned: no picture and no keys. A data pin changes what is read and written. MA0–MA13 are the address to the screen RAM and, on MA4–MA9, to the keyboard, so one stuck address pin shows the wrong cells and loses half the keys. RA0–RA3 pick the line of each character; RA4 carries the update strobe BASIC uses to test a key. LPEN stuck gives no keys. DISPLAY ENABLE low, or HSYNC or VSYNC stuck, is shown as a blank screen (a real monitor would roll or tear without sync). CURSOR low hides the cursor; high shows it in every cell.</li>
+      <li><b>PIO (U1):</b> CE or IORQ high, or M1 low, take it off the bus. C/D and B/A pick the register. PB0 is the cassette input, PB1 the cassette output and PB6 the speaker: a level held on one of them is what the machine reads, the tape records and the speaker plays. Port A, the handshake lines and the interrupt lines show on the pins only.</li>
+      <li><b>U7 (74LS156), the column decoder:</b> a column output stuck high never scans its eight keys; stuck low, its keys are seen whichever column is addressed, so one key press reads as eight. A select input stuck halves the columns that can be reached; a strobe held high switches off four columns.</li>
+      <li><b>U4 (74LS151), the row selector:</b> a row input held low reads as a key down in every column; held high, that row's keys are dead. A select input stuck halves the rows. With the output to LPEN stuck, no key is ever seen.</li>
+    </ul>
 
     <h3 id="cassette">The cassette</h3>
     <figure class="fig">
@@ -221,7 +231,7 @@
       <li><b>PIO interrupts:</b> BASIC sets interrupt mode 2, but the PIO here raises none. Keyboard, screen, cassette and sound do not need them.</li>
       <li><b>RS-232, the user port and the network.</b></li>
       <li><b>Later MicroBees:</b> the IC, the disk machines, colour and the 80-column screen.</li>
-      <li><b>Faults outside the RAM chips:</b> the EPROMs, the 6545, the PIO and the TTL logic have no fault menus.</li>
+      <li><b>Faults on the rest of the logic:</b> the address decoders, the video multiplexers and shift register, the 82S123 and the bus buffers have no fault menus. A chip select stuck low (a chip driving the bus all the time) is not modelled on any chip.</li>
       <li><b>The analogue picture:</b> the screen is built from the screen RAM once per frame, so effects of changing the 6545 or the memory in the middle of a frame, and any streaks when the CPU takes the video memory, are not shown. The 6545's interlace, skew and row/column addressing modes are not modelled.</li>
     </ul>
 

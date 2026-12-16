@@ -34,7 +34,7 @@ await S.snap(p,out+'video.png',await S.clip(p,['#pVideo'],10));
 await clean(p);
 // the chips panel with a fault set on Z61's DOUT
 await p.click('.ctile[data-id="Z61"]');await p.selectOption('#chipSel select[data-pin="DOUT"]','0');await p.waitForTimeout(400);
-chk(await S.mark(p,[['#vTiles',1,'tl',-6,-6],['.ctile.virt',2,'tr',6,6],['#rTiles',3,'tl',-6,-6],['#chipSel .pinlist',4,'tl',-12,8],['#chipClr',5,'t',0,-2],['#chipClrAll',6,'t',0,-2]]));
+chk(await S.mark(p,[['#vTiles',1,'tl',-6,-6],['.ctile.virt',2,'tr',6,6],['#rTiles',3,'tl',-6,-6],['#lTiles',4,'tl',-6,-6],['#chipSel .pinlist',5,'tl',-12,8],['#chipClr',6,'t',0,-2],['#chipClrAll',7,'t',0,-2]]));
 await S.snap(p,out+'chips.png',await S.clip(p,['#pChips'],10));
 await clean(p);await p.evaluate(()=>{trsBench.trs.clearFaults();trsBench.render()});
 // the cassette: CSAVE the program on screen, rewind, CLOAD it, and take the shot while it loads
