@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MicroBee documentation</title>
+  <meta name="description" content="User guide and hardware reference for the MicroBee emulator built on Z80 Bench.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../">&larr; MicroBee</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">&gt; LIST</p>
+      <h1>MicroBee documentation</h1>
+      <p class="lead">How to use the emulator, and how the machine it models is put together. The numbers in each list match the numbered markers on the screenshot above it.</p>
+    </header>
+
+    <a class="button" href="../app/">Open the emulator</a>
+
+    <nav class="toc" aria-label="Contents" style="margin-top:24px">
+      <b>Contents</b>
+      <ol>
+        <li><a href="#guide">User guide</a>
+          <ol>
+            <li><a href="#start">Quick start</a></li>
+            <li><a href="#page">The page</a></li>
+            <li><a href="#screen">The screen and the keyboard</a></li>
+            <li><a href="#rom">The MicroBee panel: ROMs and RAM</a></li>
+            <li><a href="#memchips">Memory chips and faults</a></li>
+            <li><a href="#cassette">The cassette</a></li>
+            <li><a href="#sound">Sound</a></li>
+            <li><a href="#tools">The debugging tools</a></li>
+          </ol>
+        </li>
+        <li><a href="#hardware">Hardware reference</a>
+          <ol>
+            <li><a href="#hw-overview">The machine</a></li>
+            <li><a href="#hw-map">Memory map and ports</a></li>
+            <li><a href="#hw-boot">The power-on jump</a></li>
+            <li><a href="#hw-video">Video and the 6545</a></li>
+            <li><a href="#hw-kbd">Keyboard</a></li>
+            <li><a href="#hw-pio">The PIO: cassette and speaker</a></li>
+            <li><a href="#hw-limits">What is not emulated yet</a></li>
+          </ol>
+        </li>
+      </ol>
+    </nav>
+
+    <h2 id="guide">User guide</h2>
+    <p>The emulator is <a href="../../z80-bench/">Z80 Bench</a> with an Applied Technology MicroBee built around the CPU, from the 1982 kit schematic and the owner's manual. Everything Z80 Bench does still works here; this guide covers what the machine adds, and points to the <a href="../../z80-bench/docs/">Z80 Bench documentation</a> for the shared debugging tools.</p>
+    <p>The pictures on this page were taken with a BASIC ROM but no character ROM, so they show the bench's stand-in characters. With your own character ROM loaded, the screen shows the MicroBee's own.</p>
+
+    <h3 id="start">Quick start</h3>
+    <ol>
+      <li>In the <b>MicroBee</b> panel, press <b>Load ROMs…</b> and choose your own ROM images: the 16K BASIC and the 2K character ROM are the two that matter. The ROMs are copyright and are not included. Your browser keeps them, so you only load them once.</li>
+      <li>Press <b>Run</b>. After a moment BASIC clears the screen and shows its banner and the <code>&gt;</code> prompt.</li>
+      <li>Click the screen and type, or paste a program into <b>Type into the MicroBee</b> and press <b>Type it</b>.</li>
+    </ol>
+    <p>MicroWorld BASIC has its own rules: a plain letter such as <code>I</code> is an integer variable and a letter with a digit, such as <code>A1</code>, is a real one, and mixing them needs <code>FLT</code> or <code>INT</code>. Unshifted letters come out in lower case with BASIC 5.10; hold <kbd>Shift</kbd> for capitals.</p>
+
+    <h3 id="page">The page</h3>
+    <figure class="fig">
+      <a href="img/overview.png"><img src="img/overview.png" width="720" alt="The whole emulator page with its panels numbered"></a>
+      <figcaption>The whole page, paused in a three-instruction loop at 3000h that writes the screen RAM. The memory view and disassembly are on RAM because the ROM is copyrighted. Select the picture to see it full size.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>Toolbar:</b> reset, master reset, clock, step and run as in Z80 Bench, the MicroBee's RESET key and power switch, and the speed.</li>
+      <li><b>Screen:</b> the MicroBee's picture, the keyboard buttons and the typing box.</li>
+      <li><b>Memory chips:</b> the screen RAM, the programmable character RAM and the core board's RAM chips, with their faults.</li>
+      <li><b>MicroBee:</b> the ROMs and the amount of RAM.</li>
+      <li><b>Cassette:</b> the tape recorder.</li>
+      <li><b>Program:</b> assemble or type in your own code, as in Z80 Bench. With no BASIC ROM, a program loaded at 8000h takes the place of the ROM, as if you had fitted your own EPROM.</li>
+      <li><b>Pinout:</b> the Z80's pins.</li>
+      <li><b>Disassembly:</b> follows the program counter, here in the loop at 3000h.</li>
+      <li><b>Memory:</b> the bytes in memory, chip faults included.</li>
+      <li><b>Memory bitmap:</b> every bit of memory as a pixel.</li>
+      <li><b>Registers</b> of the Z80.</li>
+      <li><b>Debug:</b> breakpoints, stops and every fault set on a memory chip.</li>
+      <li><b>Bus timing:</b> the current instruction clock by clock.</li>
+      <li><b>System:</b> the MicroBee's memory map, ports and clock.</li>
+      <li><b>I/O ports:</b> the Z80's <code>OUT</code>s and <code>IN</code>s. BASIC talks to the 6545 at ports 0Ch and 0Dh constantly, to read the keyboard.</li>
+    </ol>
+
+    <h3 id="screen">The screen and the keyboard</h3>
+    <figure class="fig">
+      <a href="img/screen.png"><img src="img/screen.png" width="720" alt="The toolbar and the screen panel with a program and its output, with ten markers"></a>
+      <figcaption>BASIC 5.10 after a short program, typed in by the bench.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>The screen:</b> 64 characters by 16 lines, each 8 × 16 dots, drawn from the screen RAM with the size and cursor the 6545 has been given, and shown in the 4:3 shape of a monitor. Click it to give it the keyboard.</li>
+      <li><b>Size:</b> Medium, Large or Full width. The page remembers your choice.</li>
+      <li><b>Tube:</b> amber, green or white phosphor.</li>
+      <li><b>Status:</b> whether the keyboard goes to the MicroBee, whether a character ROM is loaded, whether the speaker bit has moved in the last quarter second, the sound switch, and the number of frames since the clock was last reset.</li>
+      <li><b>Keyboard buttons:</b> BREAK, ESC, RETURN, SHIFT, CTRL, LOCK, LINE FEED, BACK SPACE, DEL and TAB, held down for as long as you press them. From your own keyboard, letters, digits and symbols become the MicroBee keys that give them (with SHIFT where the MicroBee needs it); <kbd>Esc</kbd> is ESC, <kbd>Backspace</kbd> and the left arrow are BACK SPACE, <kbd>Delete</kbd> is DEL, the down arrow is LINE FEED, <kbd>Caps Lock</kbd> is LOCK, <kbd>End</kbd> or <kbd>Pause</kbd> is BREAK, and <kbd>Ctrl</kbd> with a letter is CTRL with that key. While the screen has the keyboard, the bench's own C, S and R shortcuts are off.</li>
+      <li><b>Type into the MicroBee:</b> a box for a program or commands.</li>
+      <li><b>Type it:</b> presses the keys one by one: each is held for 5 frames and released for 5, and after RETURN the bench waits 25 frames (half a second) for BASIC.</li>
+      <li><b>RESET key:</b> the MicroBee's reset. The Z80 restarts at 0000h and makes the <a href="#hw-boot">power-on jump</a> again; RAM is kept, so BASIC answers <code>Ready</code> with your program still there.</li>
+      <li><b>Power off and on:</b> a MicroBee whose backup battery is flat: the RAM, the screen RAM and the programmable characters lose their contents.</li>
+      <li><b>Speed:</b> Real speed runs the Z80 at the MicroBee's 2 MHz; the other speeds are Z80 Bench's.</li>
+    </ol>
+    <figure class="fig">
+      <a href="img/vfault.png"><img src="img/vfault.png" width="560" alt="The same screen with changed characters"></a>
+      <figcaption>The same screen with a fault on the screen RAM, U5 on the main board, with data pin 5 held low: lower-case letters become capitals, and digits, spaces and punctuation turn into other characters.</figcaption>
+    </figure>
+
+    <h3 id="rom">The MicroBee panel: ROMs and RAM</h3>
+    <figure class="fig">
+      <a href="img/rom.png"><img src="img/rom.png" width="520" alt="The MicroBee panel with four markers"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>Load ROMs…:</b> choose one or more files; zip files are opened and their .rom and .bin files used. The bench tells the ROMs apart by size and name: 16,384 bytes is BASIC, 2,048 bytes the character ROM, 8,192 bytes EDASM. A 4,096-byte file is one EPROM, placed by its name: ending in a, b, c or d for the four BASIC EPROMs, containing "edasm" and ending in a or b for EDASM's two, or containing "net" for the network ROM. A 32-byte file is the 82S123 PROM, which is not needed. <b>Remove ROMs</b> forgets them all.</li>
+      <li><b>The sockets:</b> what is in each, with its file name and CRC.</li>
+      <li><b>RAM:</b> 16K (0000h–3FFFh) or 32K (to 7FFFh). Changing it switches the machine off and on.</li>
+      <li><b>Message:</b> what was loaded, and any file that was not used and why.</li>
+    </ol>
+    <p>The ROMs are kept in this browser only. Without a character ROM the screen uses stand-in characters drawn from your browser's own monospace face. Without BASIC, the bench loads a sample program at 8000h that runs on the bare board: it programs the 6545, writes a title and shows the 64 key positions as dots that turn into <code>#</code> while a key is down.</p>
+
+    <h3 id="memchips">Memory chips and faults</h3>
+    <figure class="fig wide">
+      <a href="img/chips.png"><img src="img/chips.png" width="900" alt="The memory chips panel: two main board RAM maps, eight core board RAM maps and the pins of U5, with five markers"></a>
+      <figcaption>The fault from the picture above, set on the main board's U5.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>Main board:</b> U5, the screen RAM, and U18, the programmable character RAM, both 6116s (2K × 8).</li>
+      <li><b>Core board:</b> the 6116s that make up the RAM: U1, U3, U5, U6, U8, U9, U10 and U12 for 16K, and U13, U15, U17, U18, U20, U21, U22 and U24 for the second 16K. The core board has a U5 and a U18 of its own; they are different chips from the main board's.</li>
+      <li><b>Pins:</b> the selected chip's pins in package order, each with a menu: OK, Open (the pin is lifted; an input then floats high), Low or High.</li>
+      <li><b>Clear this chip</b> removes the selected chip's faults.</li>
+      <li><b>Clear all chip faults</b> removes them all.</li>
+    </ol>
+    <p>Each map shows a chip's 2,048 bytes as bits, 16 bytes to a row with bit 7 on the left, and is redrawn as the machine runs. An address pin fault makes the chip use the wrong cell; a data pin fault changes that bit on reads and writes; CE or OE held high takes the chip off the bus (it reads FFh), and WE held high stops writes. A fault on the first core board RAM, where BASIC keeps its own variables and the stack begins, usually stops the machine from starting at all.</p>
+
+    <h3 id="cassette">The cassette</h3>
+    <figure class="fig">
+      <a href="img/cassette.png"><img src="img/cassette.png" width="520" alt="The cassette panel while a program loads, with nine markers"></a>
+    </figure>
+    <ol class="keyed">
+      <li><b>Record:</b> from here on the tape records what the MicroBee sends, over anything already there.</li>
+      <li><b>Play:</b> the MicroBee hears the tape.</li>
+      <li><b>Stop.</b></li>
+      <li><b>Rewind</b> to the start.</li>
+      <li><b>Open WAV…:</b> read a sound file, such as a recording of a real tape, as the tape (plain 8 or 16 bit PCM).</li>
+      <li><b>Save WAV:</b> write the tape as a sound file (22,050 Hz, 8 bit, mono).</li>
+      <li><b>New tape:</b> a blank one.</li>
+      <li><b>Counter:</b> what the recorder is doing and where the tape is.</li>
+      <li><b>Message.</b></li>
+    </ol>
+    <p>The MicroBee cannot start or stop its recorder, so you press the keys as on the real thing. To save: press <b>Record</b>, type <code>SAVE "NAME"</code>, and press <b>Stop</b> when the prompt comes back. To load: <b>Rewind</b>, type <code>LOAD</code>, then press <b>Play</b>; BASIC prints the program's name as it finds it. The tape moves only while the CPU runs and at the speed of the emulated clock, so at Full speed it winds through faster. Play stops by itself a second after the last sound. The tape is not kept when the page closes: use <b>Save WAV</b>.</p>
+    <p>The tape holds the moments at which the signal changes, not bytes, so it does not depend on the recording format. WAV files written here and read back load correctly; loading a recording of a real tape, and a real MicroBee loading one of these files, have not been tried yet.</p>
+
+    <h3 id="sound">Sound</h3>
+    <p>The speaker is one bit of the PIO. The bench plays it when the machine runs at Real speed and <b>Sound</b> under the screen is On; browsers only allow sound to start after a click or a key press. In BASIC, <code>PLAY 10,8</code> gives F sharp (370 Hz) for one second.</p>
+
+    <h3 id="tools">The debugging tools</h3>
+    <p>The toolbar, Program, Pinout, Disassembly, Memory, Memory bitmap, Registers, Debug and Bus timing panels are Z80 Bench's; see the <a href="../../z80-bench/docs/">Z80 Bench documentation</a>. Here they work over the MicroBee's memory map and look at memory without side effects. Two things are particular to this machine: straight after a reset the disassembly shows NOPs everywhere below 8000h, because that is what the Z80 reads until the ROM is reached, while the Memory panel shows what the chips really hold; and Reset CPU in the toolbar is the same as the RESET key without starting the machine running.</p>
+
+    <h2 id="hardware">Hardware reference</h2>
+    <p>From the original kit schematic and Rhys Weatherley's redrawing of both boards (<a href="https://github.com/rweather/microbee-restoration">microbee-restoration</a>), the owner's manual (<i>Your Computer</i>, February 1982) and Synertek's application note AN3 for the SY6545. Board numbers are the schematic's.</p>
+
+    <h3 id="hw-overview">The machine</h3>
+    <p>The MicroBee is two boards. The main board carries the Z80, the 6545 CRT controller, the screen RAM, the character ROM, the programmable character RAM, the Z80 PIO and the keyboard. The core board plugs in above it and carries the RAM, as 2K static 6116s that a battery keeps alive when the power is off, and the EPROM sockets. A 12 MHz crystal is the master clock: divided by 6 it is the Z80's 2 MHz, and divided by 8 it is the 6545's character clock, 1.5 MHz, one character every 8 dots. There are no wait states.</p>
+
+    <h3 id="hw-map">Memory map and ports</h3>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Address</th><th>What</th><th>Chips</th></tr>
+      <tr><td>0000h–3FFFh</td><td>RAM, 16K</td><td>Core board U1, U3, U5, U6, U8, U9, U10, U12</td></tr>
+      <tr><td>4000h–7FFFh</td><td>RAM, the second 16K</td><td>Core board U13, U15, U17, U18, U20, U21, U22, U24</td></tr>
+      <tr><td>8000h–BFFFh</td><td>BASIC, 16K</td><td>Core board U25, U27, U28, U30 (4K EPROMs)</td></tr>
+      <tr><td>C000h–DFFFh</td><td>EDASM, 8K</td><td>Core board U31, U33</td></tr>
+      <tr><td>E000h–EFFFh</td><td>Network ROM, 4K</td><td>Core board U34</td></tr>
+      <tr><td>F000h–F7FFh</td><td>Screen RAM, or the character ROM</td><td>Main board U5 (6116), U13</td></tr>
+      <tr><td>F800h–FFFFh</td><td>Programmable character RAM</td><td>Main board U18 (6116)</td></tr>
+    </table></div>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Port</th><th>What</th></tr>
+      <tr><td>00h–03h</td><td>Z80 PIO: port A data, port A control, port B data, port B control</td></tr>
+      <tr><td>0Bh</td><td>Bit 0: 1 puts the character ROM at F000h in place of the screen RAM</td></tr>
+      <tr><td>0Ch</td><td>6545: status register (read), register number (write)</td></tr>
+      <tr><td>0Dh</td><td>6545: the chosen register</td></tr>
+    </table></div>
+    <p>Address line A4 is not decoded, so each port also answers 10h higher (0Bh is also 1Bh). Where nothing answers, above the RAM and below 8000h or in an empty ROM socket, the emulator reads FFh.</p>
+
+    <h3 id="hw-boot">The power-on jump</h3>
+    <p>There is no ROM at 0000h, where the Z80 starts. Instead, a reset switches the data bus buffer off, so every read gives 00h, a NOP, and writes are held off. The Z80 runs NOP after NOP up through the whole of the RAM's address space: 32,768 of them, 131,072 clocks, 66 ms. When it reaches 8000h, the first ROM socket's select switches the buffer back on, and the instruction fetched there is BASIC's first. The RAM is untouched on the way, which is how a program survives a reset.</p>
+
+    <h3 id="hw-video">Video and the 6545</h3>
+    <p>The 6545 counts through the screen RAM, and each byte it finds picks a character cell of 8 × 16 dots: from the 2K character ROM when bit 7 is clear, or from the programmable character RAM at F800h when it is set, 16 bytes per character, one per scan line. BASIC 5.10 programs the 6545 for 96 character clocks per line (64 shown) and 19 rows of 16 lines plus 9, 313 lines in all (16 rows shown): 15,625 Hz lines and 49.92 Hz frames. Register 8 is set to 48h, which selects the 6545's <i>transparent addressing</i> with the update strobe on a pin; the keyboard depends on it.</p>
+    <p>Who drives the video memories is decided by a 32-byte PROM, an 82S123 at U16, from five signals: the write line, address line A11, the character ROM latch (port 0Bh), and whether the CPU is addressing F000h–FFFFh. The bench does not use a dump of the PROM; it works the logic out, and its tests check that against all 32 entries of a real one:</p>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>CPU at F000h–FFFFh</th><th>Latch</th><th>A11</th><th>Result</th></tr>
+      <tr><td>no</td><td></td><td></td><td>The 6545 has the memories; the screen is drawn</td></tr>
+      <tr><td>yes</td><td>0</td><td>0</td><td>Screen RAM read or written</td></tr>
+      <tr><td>yes</td><td>any</td><td>1</td><td>Programmable character RAM read or written</td></tr>
+      <tr><td>yes</td><td>1</td><td>0</td><td>Character ROM read; writes go nowhere</td></tr>
+    </table></div>
+
+    <h3 id="hw-kbd">Keyboard</h3>
+    <p>The keyboard has no port. A 74LS156 (U7) decodes the 6545's address lines MA7–MA9 to pull one of eight columns low, and a 74LS151 (U4) picks one of eight rows with MA4–MA6 and sends it to the 6545's light pen input. So each key has a number, column × 8 + row, which is bits 4 to 9 of a screen address, and a key that is down strobes the light pen whenever the 6545 puts an address with its number on those lines. The 6545 then holds that address in its light pen register (R16, R17) and sets bit 6 of its status register. As Synertek's note describes, the address it holds is one further on than the one that caused the strobe.</p>
+    <p>The ROM tests one key at a time: it writes the key's address to the update register (R18, R19), touches the dummy register R31 to ask for an update cycle, waits for status bit 7, and looks at bit 6. BASIC 5.10 writes port 0Bh around each test, setting the character ROM latch; on the board that latch also keeps the ordinary display scan, which passes every key's address many times a frame, away from the keyboard.</p>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Column (MA9–MA7)</th><th>Row 0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr>
+      <tr><td>0</td><td>@</td><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td><td>F</td><td>G</td></tr>
+      <tr><td>1</td><td>H</td><td>I</td><td>J</td><td>K</td><td>L</td><td>M</td><td>N</td><td>O</td></tr>
+      <tr><td>2</td><td>P</td><td>Q</td><td>R</td><td>S</td><td>T</td><td>U</td><td>V</td><td>W</td></tr>
+      <tr><td>3</td><td>X</td><td>Y</td><td>Z</td><td>[</td><td>\</td><td>]</td><td>^</td><td>DEL</td></tr>
+      <tr><td>4</td><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td></tr>
+      <tr><td>5</td><td>8</td><td>9</td><td>:</td><td>;</td><td>,</td><td>-</td><td>.</td><td>/</td></tr>
+      <tr><td>6</td><td>ESC</td><td>BS</td><td>TAB</td><td>LF</td><td>CR</td><td>LOCK</td><td>BREAK</td><td>SPACE</td></tr>
+      <tr><td>7</td><td></td><td>CTRL</td><td></td><td></td><td></td><td></td><td></td><td>SHIFT</td></tr>
+    </table></div>
+
+    <h3 id="hw-pio">The PIO: cassette and speaker</h3>
+    <p>Port A of the Z80 PIO goes to the user port and the machine itself does not use it. Port B: bit 0 is the cassette input, bit 1 the cassette output, bits 2 to 5 the RS-232 port (clock, CTS, receive, transmit), bit 6 the speaker and bit 7 the network clock. The cassette input comes through a comparator that inverts the signal. BASIC 5.10 saves at 300 baud with tones of 1,200 and 2,400 Hz: recorded from the ROM in the emulator, the output changes every 820 to 840 clocks or every 400 to 430.</p>
+
+    <h3 id="hw-limits">What is not emulated yet</h3>
+    <ul class="features">
+      <li><b>Comparison with a real machine:</b> the emulator is built from the schematic and the ROMs' behaviour and has not yet been checked against a real MicroBee. Only BASIC 5.10 has been run; EDASM and the network ROM load into their sockets but are untested.</li>
+      <li><b>PIO interrupts:</b> BASIC sets interrupt mode 2, but the PIO here raises none. Keyboard, screen, cassette and sound do not need them.</li>
+      <li><b>RS-232, the user port and the network.</b></li>
+      <li><b>Later MicroBees:</b> the IC, the disk machines, colour and the 80-column screen.</li>
+      <li><b>Faults outside the RAM chips:</b> the EPROMs, the 6545, the PIO and the TTL logic have no fault menus.</li>
+      <li><b>The analogue picture:</b> the screen is built from the screen RAM once per frame, so effects of changing the 6545 or the memory in the middle of a frame, and any streaks when the CPU takes the video memory, are not shown. The 6545's interlace, skew and row/column addressing modes are not modelled.</li>
+    </ul>
+
+    <footer><a href="../">&larr; Back to MicroBee</a> · <a href="../../emulators/">Emulators</a> · <a href="../../">All projects</a></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MicroBee</title>
+  <meta name="description" content="An Applied Technology MicroBee emulator built on Z80 Bench from the 1982 kit schematic: the 6545 screen, the keyboard read through the light pen input, programmable characters, cassette and speaker, and pin faults on the memory chips. Runs in your browser with your own ROMs.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../emulators/">&larr; Emulators</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">&gt; RUN</p>
+      <h1>MicroBee</h1>
+      <p class="lead">An emulator of Applied Technology's 1982 Australian computer, the 16K and 32K machines built on the original kit's two boards. It is built on <a href="../z80-bench/">Z80 Bench</a> and modelled from the kit schematic and the owner's manual. The MicroBee is a Z80 at 2 MHz with a Synertek 6545 drawing the screen, a keyboard that the same 6545 scans through its light pen input, and no ROM at address 0000h: after a reset the Z80 reads NOPs all the way up to BASIC at 8000h. The emulator runs the real ROMs and opens up the memory chips by their board numbers.</p>
+    </header>
+
+    <a class="button" href="app/">Open the emulator</a>
+    <a class="button secondary" href="docs/">Documentation</a>
+
+    <h2>Features</h2>
+    <ul class="features">
+      <li><b>The real ROMs:</b> load your own images (none are included): the 16K MicroWorld BASIC as one file or as its four 4K EPROMs, the 2K character ROM, and optionally EDASM and the network ROM. Several files at once, or a zip. Your browser remembers them. Tested with BASIC 5.10</li>
+      <li><b>The screen:</b> 64 × 16 characters of 8 × 16 dots from the 2K screen RAM at F000h, with the timing BASIC gives the 6545, and the programmable characters at F800h that the MicroBee uses for graphics. Amber, green or white. Without a character ROM the bench draws stand-in characters</li>
+      <li><b>Keyboard:</b> type on your keyboard, hold the special keys with buttons, or have a whole program typed in at typing speed. The keys reach the ROM the way they do on the board: through the 6545's address lines and its light pen register</li>
+      <li><b>The power-on jump:</b> the data bus buffer stays off after a reset, so the Z80 runs 32,768 NOPs up to the ROM; you can step through it</li>
+      <li><b>Memory chips and faults:</b> the screen RAM and programmable character RAM on the main board and the eight or sixteen 6116s on the core board, each as a live bit map, with a fault menu on every pin: open, held low or held high</li>
+      <li><b>The cassette:</b> SAVE and LOAD with the ROM's own routines through the PIO, with a recorder you work by hand as on the real machine. Tapes save and open as WAV files</li>
+      <li><b>Sound:</b> the speaker bit, played at real speed</li>
+      <li><b>The board's controls:</b> the RESET key, power off and on, 16K or 32K of RAM</li>
+      <li><b>Debugging:</b> Z80 Bench's tools, including bus timing, disassembler, breakpoints, stepping and the memory bitmap, over the MicroBee's memory map</li>
+      <li><b>Real time:</b> 2 MHz (12 MHz ÷ 6), or full speed</li>
+    </ul>
+
+    <h2>Coming next</h2>
+    <p>Checking it against a real MicroBee 16, the PIO's interrupts and the RS-232 port, and fault menus for the EPROMs and the 6545.</p>
+
+    <h2>Source</h2>
+    <a class="button secondary" href="https://github.com/fdimer/z80-bench/tree/microbee">View on GitHub (microbee branch)</a>
+
+    <h2>Sources and licence</h2>
+    <p>The board details come from the original kit schematic and from Rhys Weatherley's redrawing of both boards (<a href="https://github.com/rweather/microbee-restoration">microbee-restoration</a>, CC BY-NC-SA 4.0), the owner's manual published with <i>Your Computer</i> in February 1982, and Synertek's application note AN3 for the SY6545.</p>
+    <p>The emulator is free for anyone to use non-commercially under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial License 1.0.0</a>. The MicroBee ROMs are not part of this project.</p>
+
+    <footer><a href="../emulators/">&larr; Back to emulators</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>
