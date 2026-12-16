@@ -66,12 +66,18 @@ header>div:first-child{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap
 {
 const $=id=>document.getElementById(id);
 const TK={w:32,h:16,q:8,e:4,s:2};               // note lengths in ticks, as SimpleMusic counts them (32 = whole note)
+// Frère Jacques (traditional), in F: [ticks, MIDI pitch, syllable], a trailing "-" when the word carries on
+const FJ=(()=>{const P={C:60,F:65,G:67,A:69,B:70,c:72,d:74};
+  const R='qF qG qA qF qF qG qA qF qA qB hc qA qB hc ec ed ec eB qA qF ec ed ec eB qA qF qF qC hF qF qC hF'.split(' ');
+  const L='Frè- re Jac- ques Frè- re Jac- ques Dor- mez vous? Dor- mez vous? Son- nez les ma- ti- nes Son- nez les ma- ti- nes Ding, dang, dong. Ding, dang, dong.'.split(' ');
+  return R.map((x,i)=>[TK[x[0]],P[x[1]],L[i]])})();
 const LEVELS=[
  ['1: 1/4 and 1/2','qqqq hh qqqq qqh hqq qqqq hqq hh'],
  ['2: add 1/8','qqqq qqeeq hqq qqeeq eeqqq qqh eeqeeq hh'],
  ['3: 1/8 runs','eeeeqq qqeeee heeee eeqeeq eeeeh qeeqee eeeeeeee qqh'],
  ['4: off the beat','qqqq eqeqq eqeh qqeqe eqeeqe hqq eqeeqe qqh'],
- ['5: shuffle',null]];
+ ['5: shuffle',null],
+ ['6: Frère Jacques',null,{beats:4,bt:8,n:FJ}]];
 const CELLS=['h','qq','qee','eeq','eeee','eqe'];
 // timing, in beats: judging window, gap in the ground after each onset, landing point
 const G1=.333,LAND=.4,HALF=.083;
@@ -97,11 +103,11 @@ const parts=t=>{const o=[];for(const v of SYM)while(t>=v[0]){o.push(v);t-=v[0]}r
 // A level: notes to jump on (b = onset in clicks, d = sounding length, nb = next onset, k = height, f = pitch),
 // and marks for the score (a note split at the bar lines into tied pieces, rests, rests filling the last bar).
 function build(lev){
-  let items,beats=4,bt=8;const tune=tuneOf(lev);
+  let items,beats=4,bt=8;const tune=tuneOf(lev)||typeof lev=='number'&&LEVELS[lev][2];
   if(tune){
     beats=tune.beats;bt=tune.bt;
     const ms=tune.n.filter(x=>x[1]).map(x=>x[1]),lo=Math.min(...ms),hi=Math.max(...ms);
-    items=tune.n.map(([t,m])=>m?{t,m,k:hi>lo?5*(m-lo)/(hi-lo):2}:{t});
+    items=tune.n.map(([t,m,ly])=>m?{t,m,ly,k:hi>lo?5*(m-lo)/(hi-lo):2}:{t});
   }else{
     let s=LEVELS[lev][1],k=0;
     if(!s){const pick=()=>CELLS[Math.random()*CELLS.length|0];
@@ -113,14 +119,14 @@ function build(lev){
   let u=bt%3?bt:bt/3,pos=0,last=-1,gap=1e9;
   for(const it of items){if(it.m){if(last>=0)gap=Math.min(gap,pos-last);last=pos}pos+=it.t}
   while(u>2&&gap<u/2)u/=2;
-  const bar=beats*bt,B=bar/u,lead=B>=3?B:2*B,P=B<=4?2:1;
+  const bar=beats*bt,B=bar/u,lead=B>=3?B:2*B;
   const sig=bt%3?[beats,32/bt]:[beats*3,32/(bt/3)];
   const G=bt%3==0?Math.min(bt,12):bt>=8?8:bar;   // beam eighths and sixteenths in these groups
   const notes=[],marks=[];let p=0;
   for(const it of items){
     let n=null;
     if(it.m){const own=SYM.find(v=>v[0]==it.t)||parts(it.t)[0];
-      n={c:own[1],dot:own[2],b:lead+p/u,d:it.t/u,k:it.k,f:tune?440*2**((it.m-69)/12):PENTA[it.k],res:0};notes.push(n)}
+      n={c:own[1],dot:own[2],b:lead+p/u,d:it.t/u,k:it.k,f:tune?440*2**((it.m-69)/12):PENTA[it.k],ly:it.ly||'',res:0};notes.push(n)}
     let left=it.t,first=true;
     while(left>0){const take=Math.min(bar-p%bar,left);
       for(const v of parts(take)){left-=v[0];marks.push({b:lead+p/u,c:v[1],dot:v[2],note:n,first,tie:!!n&&left>0});p+=v[0];first=false}}
@@ -128,7 +134,7 @@ function build(lev){
   if(p%bar)for(const v of parts(bar-p%bar).reverse()){marks.push({b:lead+p/u,c:v[1],dot:v[2],note:null,first:true});p+=v[0]}
   const end=lead+p/u;
   notes.forEach((n,i)=>n.nb=notes[i+1]?notes[i+1].b:end);
-  return {notes,marks,end,lead,B,P,V:B*P,u,bt,sig,g:G/u};
+  return {notes,marks,end,lead,B,u,bt,sig,g:G/u,words:notes.some(n=>n.ly)};
 }
 const H=k=>20+Math.round(k*8);
 
@@ -294,10 +300,23 @@ function rest(x,y,r,c){                          // rests sit on the one-line st
     s.beginPath();s.arc(xx-r*1.1,yy+r*.05,r*.45,0,7);s.fill();
     s.beginPath();s.moveTo(xx-r*1.1,yy+r*.35);s.quadraticCurveTo(xx-r*.4,yy+r*.6,xx,yy);s.stroke()}
 }
+// a sung word under its note, squeezed if it would reach the next word; a word that carries on gets a hyphen halfway
+function words(ms,i,x,X,y,px){
+  const sung=m=>m&&m.first&&m.note&&m.note.ly;let nx=null,px0=null;
+  for(let j=i+1;j<ms.length;j++)if(sung(ms[j])){nx=X(ms[j].b-R.lead);break}
+  for(let j=i-1;j>=0;j--)if(sung(ms[j])){px0=X(ms[j].b-R.lead);break}
+  const t=ms[i].note.ly,hy=t.length>1&&t.endsWith('-'),body=hy?t.slice(0,-1):t;
+  s.font='italic '+px+'px Georgia,"Times New Roman",serif';s.textAlign='center';s.textBaseline='top';s.fillStyle=INK;
+  const w=s.measureText(body).width,gap=px*.45,room=Math.max(px,Math.min(nx==null?w:nx-x-gap-(hy?px*.8:0),px0==null?w:x-px0-gap));
+  const ww=Math.min(w,room);s.fillText(body,x,y,ww);
+  if(hy){const a=x+ww/2,b=nx==null?a+px*1.6:nx-Math.min(s.measureText('m').width,(nx-x)/2);s.fillText('-',(a+b)/2,y)}
+}
 const beat=t=>{const q=((t%R.B)+R.B)%R.B,f=q%1;return f==0?String(q+1):f==.5?'&':f==.25?'e':f==.75?'a':'·'};
+// bars per score view: two short bars, or one (long bars, or words on a narrow screen)
+const per=()=>R.B<=4&&!(R.words&&SW<640)?2:1;
 function engrave(b){
   s.fillStyle='#fff';s.fillRect(0,0,SW,SH);head1=null;
-  const {B,P,V,lead:L,sig}=R,wide=SW>=640,rows=wide?1:2,rh=SH/rows,bars=Math.round((R.end-L)/B),p=b-L;
+  const {B,lead:L,sig}=R,P=per(),V=B*P,wide=SW>=640,rows=wide?1:2,rh=SH/rows,bars=Math.round((R.end-L)/B),p=b-L;
   const pair=Math.max(0,Math.min(Math.ceil(bars/P)-1,Math.floor((p+.1)/V)));
   const r=Math.max(3.6,Math.min(wide?7.5:6,rh*.075)),stem=r*6,two=sig[0]>9||sig[1]>9,cl=12+r*(two?6.4:5.4);
   const span=(SW-cl-10)/(wide?2*V+1.2*P:V+.6*P),gap=span*.6,pad=span*.55;   // gap = extra room around each barline
@@ -332,6 +351,7 @@ function engrave(b){
         if(m.tie){const z=R.marks[R.marks.indexOf(m)+1],x2=ms.includes(z)?X(z.b-L)-r*1.2:x+r*4.5;
           s.strokeStyle=c;s.lineWidth=1.4;s.beginPath();s.moveTo(x+r*1.2,y+r*1.1);s.quadraticCurveTo((x+x2)/2+r*.6,y+r*2.1,x2,y+r*1.1);s.stroke()}
         if(m.first){s.font='bold 13px Arial,sans-serif';s.textAlign='center';s.textBaseline='top';s.fillText(n.res<0?'×':beat(t),x,y+r*2.1)}
+        if(m.first&&n.ly)words(ms,i,x,X,y+r*2.1+15,Math.min(14,r*2.3));
       }else rest(x,y,r,m.c);
       if(m.dot){s.fillStyle=c;s.beginPath();s.arc(x+r*(n?2.1:1.7),y-r*.55,r*.36,0,7);s.fill()}
     });
@@ -340,7 +360,7 @@ function engrave(b){
 }
 
 function drawScore(b){
-  const p=b-R.lead,k=[Math.floor((p+.1)/R.V),R.i,R.taps.length,R.t0,R.demo].join();
+  const p=b-R.lead,k=[Math.floor((p+.1)/(R.B*per())),R.i,R.taps.length,R.t0,R.demo].join();
   if(k!=key){key=k;engrave(b)}
   s2.globalCompositeOperation='source-over';s2.drawImage(sh,0,0,SW,SH);
   if(head1&&p<R.end-R.lead){s2.globalCompositeOperation='multiply';s2.fillStyle='#f7d3b0';s2.fillRect(head1.X(Math.max(p,-.3))-head1.w/2,head1.y,head1.w,head1.h)}
@@ -366,8 +386,8 @@ function finish(){
   $('c2').textContent=h>1?'Average '+Math.abs(Math.round(m))+' ms '+(m<0?'early':'late')+', spread ±'+Math.round(sd)+' ms.':'If you tapped in time and still missed, set up the timing below.';
   const f=$('fix');f.hidden=!(h>=8&&Math.abs(m)>=20);f.textContent='Cancel that '+Math.abs(Math.round(m))+' ms offset';
   f.onclick=()=>{save.cal+=m/1000;keep();f.hidden=true;$('c2').textContent='Timing adjusted for the next run.'};
-  const up=pass&&typeof save.lev=='number'&&save.lev<4;if(up)save.lev++;
-  keep();$('card').hidden=false;say('');ui(up||pass&&save.lev===4?'Play next':'Play again');
+  const up=pass&&typeof save.lev=='number'&&save.lev<LEVELS.length-1;if(up)save.lev++;
+  keep();$('card').hidden=false;say('');ui(up||pass&&save.lev===LEVELS.length-1?'Play next':'Play again');
 }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function ui(t){
@@ -428,7 +448,15 @@ function readTune(text){
   const n=(Array.isArray(s.Notes)?s.Notes:[]).map(x=>{
     const d=typeof x.Dur=='string'?x.Dur.toLowerCase():'whqes'[x.Dur];let t=TK[d];if(!t)return null;
     if(x.Dot&&d!='s')t*=1.5;if(x.Rest)return [t,0];
-    const st=Number.isInteger(x.Step)?x.Step:34;return [t,(Math.floor(st/7)+1)*12+SEM[st%7]+Math.max(-1,Math.min(1,x.Acc|0))]}).filter(Boolean);
+    const st=Number.isInteger(x.Step)?x.Step:34,ly=typeof x.Lyric=='string'?x.Lyric.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,30):'';
+    return [t,(Math.floor(st/7)+1)*12+SEM[st%7]+Math.max(-1,Math.min(1,x.Acc|0)),ly]}).filter(Boolean);
+  // older sheets kept the words as one text: one syllable per sung note, as SimpleMusic reads them
+  const sung=n.filter(x=>x[1]);
+  if(typeof s.Lyrics=='string'&&s.Lyrics.trim()&&sung.every(x=>!x[2])){
+    const syl=[];for(const w of s.Lyrics.split(/\s+/).filter(Boolean)){const q=w.split('-').filter(Boolean);q.forEach((p,i)=>syl.push(i<q.length-1?p+'-':p))}
+    sung.forEach((x,i)=>{if(i<syl.length)x[2]=syl[i].slice(0,30)});
+    if(syl.length>sung.length)sung[sung.length-1][2]=syl.slice(sung.length-1).join(' ').replace(/- /g,'-').slice(0,30)}
+  for(const x of n)if(x[1]&&!x[2])x.length=2;   // keep the saved tune small
   if(!n.some(x=>x[1]))throw 'This tune has no notes to jump on.';
   return {title:String(s.Title||'').trim().slice(0,40)||'Untitled',beats:Math.max(1,Math.min(16,s.Beats|0||4)),bt:[32,24,16,12,8,6,4,2].includes(s.BeatTicks)?s.BeatTicks:8,n};
 }
