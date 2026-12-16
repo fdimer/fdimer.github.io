@@ -29,7 +29,8 @@
       <li><b>Screen:</b> the 80 × 24 amber display, drawn from the font the ROM loads, with half intensity, underline, blink, reverse video and the graphics character set</li>
       <li><b>Keyboard:</b> your keys drive the Executive's key matrix, scanned by the ROM 60 times a second</li>
       <li><b>Memory banks:</b> 128K of DRAM, the boot ROM, font RAM and video RAM switched by the system PIA, with memory and disassembly views that follow the active bank</li>
-      <li><b>Chips:</b> live pinouts of the Z80A, both MC6821 PIAs and the Z80A SIO/2, wired as on the schematic</li>
+      <li><b>Chips:</b> live pinouts of the Z80A, both MC6821 PIAs, the Z80A SIO/2 and the 8253 timer, wired as on the schematic</li>
+      <li><b>Serial ports:</b> the modem and printer ports send and receive bit by bit at the baud rate the 8253 timer is set to (the ROM sets 1,200). Plug a device into a port to see what CP/M prints, and to send text back</li>
       <li><b>Memory chips:</b> every memory chip with its pins live: the 2764 boot ROM, the 6116 scratch, video and font RAMs, and the sixteen 4164s of the RAM board. Click any pin to disconnect it or hold it high or low, and watch what the machine does with a stuck data bit, a dead address line or a chip fighting the bus</li>
       <li><b>RAM board connector:</b> the 72-way connector between the RAM board and the main logic board, with every pin live. Fault any signal pin to see what a bad contact does: wrong cells, a fixed bank, lost writes, or RAM that forgets because it is no longer refreshed</li>
       <li><b>Real time:</b> 3.99 MHz with 60 Hz video, or full speed</li>

@@ -13,7 +13,7 @@ await p.click('#btnStep');await p.click('#btnStep');
 await p.uncheck('#memFollow');await p.fill('#memFrom','EF00');await p.press('#memFrom','Enter');await p.waitForTimeout(300);
 if(!await S.cover(p,'#mmBands canvas',0,'Boot ROM: contents not shown in this picture'))console.log('COVER FAILED');
 // overview
-chk(await S.mark(p,[['#btnReset',1,'tl',0,-2],['#pChips',2],['#pMemChips',3],['#pScreen',4],['panel:program',5],['panel:i/o',6],['panel:disassembly',7],['section.panel:has(#memView)',8],['#pMemMap',9],['#pRegs',10],['#pDebug',11],['#pTiming',12],['#pMach',13]]));
+chk(await S.mark(p,[['#btnReset',1,'tl',0,-2],['#pChips',2],['#pSerial',3],['#pMemChips',4],['#pScreen',5],['panel:program',6],['panel:i/o',7],['panel:disassembly',8],['section.panel:has(#memView)',9],['#pMemMap',10],['#pRegs',11],['#pDebug',12],['#pTiming',13],['#pMach',14]]));
 await S.snap(p,out+'overview.png',{x:0,y:0,width:1440,height:await p.evaluate(()=>document.documentElement.scrollHeight)});
 // chips, with a pin menu open on the system PIA
 await p.click('#chipPia0 g.pin.input[data-pin="CB1"]');await p.waitForTimeout(200);
@@ -51,7 +51,7 @@ await S.snap(p,out+'debug.png',await S.clip(p,['#pDebug']));
 chk(await S.mark(p,[['#mmBands',1,'tl',70,60],['#mmLegend',2,'tl',-4,10],['#mmRead',3,'l',-4,0]]));
 await S.snap(p,out+'bitmap.png',await S.clip(p,['#pMemMap']));
 // machine panel
-chk(await S.mark(p,[['text:#osbState .hd|Memory banks',1,'r',-12,0],['text:#osbState .hd|Video',2,'r',-12,0],['text:#osbState .hd|System PIA',3,'r',-12,0],['text:#osbState .hd|IEEE',4,'r',-12,0],['text:#osbState .hd|Disk controller',5,'r',-12,0],['text:#osbState .hd|Stubs',6,'r',-12,0]]));
+chk(await S.mark(p,[['text:#osbState .hd|Memory banks',1,'r',-12,0],['text:#osbState .hd|Video',2,'r',-12,0],['text:#osbState .hd|System PIA',3,'r',-12,0],['text:#osbState .hd|IEEE',4,'r',-12,0],['text:#osbState .hd|Disk controller',5,'r',-12,0],['text:#osbState .hd|Serial',6,'r',-12,0]]));
 await S.snap(p,out+'machine.png',await S.clip(p,['#pMach']));
 await b.close();
 // the screen and the drives, after booting from the system disk (a page of its own: see the note at the top)
@@ -63,6 +63,20 @@ await p.keyboard.type('dir',{delay:140});await p.keyboard.press('Enter',{delay:1
 await p.click('#btnRun');await p.waitForTimeout(400);            // pause: the page's layout moves a little while the machine runs
 const m=await S.mark(p,[['#osbScreen',1,'tl',18,18],['#osbLoadRom',2,'tl',-2,0],['#osbRestart',3,'tr',2,0],['#osbAlpha',4,'r',110,0],['#osbDrv0 .led',5,'l',-16,0],['#osbDrv0 [data-ej]',6,'tr',0,0],['#osbDrv0 [data-sv]',7,'tr',2,0],['#osbDrv0 .dinfo',8,'r',16,0],['#osbDrv1 [data-ins]',9,'tr',2,0],['#osbMsg',10,'l',-16,0]]);if(m.length)console.log('MISSING',m);
 await S.snap(p,out+'screen.png',await S.clip(p,['#osbScreen','.osbdrives','#osbMsg'],36));await b.close()}
+// the serial ports, after CP/M has printed a directory to a device plugged into the printer port (no bitmap in this picture)
+{const {b,p}=await S.open('file://'+root+'/osborne-executive/app/index.html',{width:1440,height:1000});
+await p.setInputFiles('#osbRomFile',rom);await p.waitForTimeout(6000);
+await p.setInputFiles('#osbDiskFile',disk);await p.waitForTimeout(500);
+await p.click('#osbScreen');await p.keyboard.press('Enter',{delay:200});
+for(let i=0;i<80;i++){await p.waitForTimeout(500);if(await p.evaluate(()=>osbBench.osb.textRows().some(r=>/^A>/.test(r))))break;if(i===79)console.log('CP/M did not start')}
+await p.check('#serPlug1');
+await p.evaluate(()=>{osbBench.osb.key('Ctrl',true);osbBench.osb.key('P',true)});await p.waitForTimeout(150);await p.evaluate(()=>{osbBench.osb.key('P',false);osbBench.osb.key('Ctrl',false)});await p.waitForTimeout(300);
+await p.click('#osbScreen');await p.keyboard.type('dir',{delay:140});await p.keyboard.press('Enter',{delay:140});await p.waitForTimeout(5000);
+if(!/SYSTEM FILE/.test(await p.textContent('#serOut1')))console.log('NOTHING PRINTED');
+await p.click('#btnRun');await p.waitForTimeout(400);
+chk(await S.mark(p,[['#chipCtc',1,'tl',20,6],['#ctcInfo',2,'tl',-8,-6],['#serPlug1',3,'l',-14,0],['#serStat1',4,'l',-16,10],['#serOut1',5,'tr',-14,14],['#serIn1',6,'tl',-6,-8]]));
+{const c=await S.clip(p,['#pSerial']);c.height=await p.evaluate(()=>document.querySelector('#pSerial .serrow').getBoundingClientRect().bottom+scrollY+2)-c.y;await S.snap(p,out+'serial.png',c);}
+await b.close()}
 // toolbar at a narrower width
 {const {b,p}=await S.open('file://'+root+'/osborne-executive/app/index.html',{width:940,height:800});
 await p.setInputFiles('#osbRomFile',rom);await p.waitForTimeout(3000);
