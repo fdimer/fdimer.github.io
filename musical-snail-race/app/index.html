@@ -3,13 +3,14 @@
 <title>Musical Snail Race</title>
 <meta name="claude:search" content="A one-button musical platformer in Atari style. A pixel snail runs left to right over coloured columns whose lengths are note values, in time with a metronome; tunes written in SimpleMusic can be opened as levels. The lower third shows the rhythm as a real musical score with a moving playhead. A jump power bar fills over each note; jumping before it is charged falls short. A rhythm game and rhythm reading trainer from aWkward snail.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
 <style>
 /* VOICE: 1980 cartridge, blunt and cheerful
    IDEA: a cartridge game whose instruction sheet is real engraved music
    PICTURE: the running game itself, playing a demo until you press Play
    COLOUR AND TYPE: scanline sunset, blue/teal/yellow columns, white paper; Press Start 2P with Arial
    LAYOUT: title strip, game two thirds, score one third, controls under the thumb */
+/* Press Start 2P, SIL OFL 1.1 (fonts/OFL.txt): kept beside the game, so it loads nothing from elsewhere */
+@font-face{font-family:"Press Start 2P";src:url(fonts/PressStart2P-Regular.ttf) format("truetype");font-display:swap}
 :root{color-scheme:dark;--bg:#2a0d0b;--ink:#fff3e0;--hot:#f0e05a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -53,7 +54,7 @@ header>div:first-child{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap
 #bpm{width:78px;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 #ctl #play{grid-column:1/-1;background:var(--hot);border-color:var(--hot);color:#2a0d0b;font-size:15px;min-height:50px}
 #tip{font-size:13px;text-align:center;margin:0;padding:0 14px 10px;color:#f1cdb4}
-#tip button{background:none;border:0;text-decoration:underline;padding:12px 6px;margin:-12px 0}
+#tip button{background:none;border:0;text-decoration:underline;padding:10px 6px;margin:-10px 0}
 @media(min-width:620px){#ctl{grid-template-columns:minmax(0,1fr) auto 170px}#ctl #play{grid-column:auto}}
 </style>
 <div id="ctl">
@@ -123,7 +124,8 @@ const PENTA=[261.63,293.66,329.63,392,440,523.25];
 const GL={w:['.....','.....','.....','.###.','#...#','#...#','.###.'],s:['....#','...##','....#','...##','.####','#####','.###.'],r:['.#...','..#..','.#...','#....','.#...','..##.','.....'],h:['....#','....#','....#','....#','.####','#...#','.###.'],q:['....#','....#','....#','....#','.####','#####','.###.'],e:['..##.','..#.#','..#.#','..#..','###..','###..','.....']};
 const GO='#6dff9c',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-let save={lev:0,bpm:80,cal:0,best:{},tunes:[]};
+let save={lev:0,bpm:80,cal:0,best:{},tunes:[],fade:{}};
+const FADE=[1,.7,.45,.2,0];                   // the power bar's strength, step by step as a level is cleared with steady timing
 try{save={...save,...JSON.parse(localStorage.getItem('beatrunner')||'{}')}}catch(e){}
 const keep=()=>{try{localStorage.setItem('beatrunner',JSON.stringify(save))}catch(e){}};
 const tuneOf=lev=>typeof lev=='string'&&save.tunes.find(t=>'t'+t.id==lev);
@@ -174,7 +176,7 @@ const H=k=>20+Math.round(k*8);
 let R=null,C=null,ctx=null,off=0,ema=0,lat=0,job=0,bus=null;
 function newRun(demo){
   const l=build(save.lev),spb=60/save.bpm,win=winFor(spb);
-  return {...l,demo,i:0,arc:null,fall:null,cur:-1,taps:[],errs:[],extra:0,early:0,spb,win,g0:Math.max(.03,win-HALF),t0:performance.now()/1000,fx:-9,done:false};
+  return {...l,demo,i:0,arc:null,fall:null,cur:-1,taps:[],errs:[],rate:[0,0,0],extra:0,early:0,spb,win,g0:Math.max(.03,win-HALF),t0:performance.now()/1000,fx:-9,done:false};
 }
 function beatAt(sec){                            // sec = performance clock
   if(R.demo)return (sec-R.t0)/R.spb+2;
@@ -199,9 +201,9 @@ function clicks(t0,spb,n,B=4){                       // every click is booked in
   hush();bus=ctx.createGain();bus.connect(ctx.destination);
   for(let i=0;i<n;i++)tone(i%B?1000:1600,t0+i*spb,.035,.16,bus);
 }
-function tone(f,t,len,vol,to,f2){
+function tone(f,t,len,vol,to,f2,type){
   const o=ctx.createOscillator(),g=ctx.createGain();
-  o.type='square';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+len);
+  o.type=type||'square';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+len);
   g.gain.setValueAtTime(vol,t);g.gain.setValueAtTime(vol,t+Math.max(.005,len-.03));g.gain.linearRampToValueAtTime(0,t+len);
   o.connect(g).connect(to||ctx.destination);o.start(t);o.stop(t+len+.01);
 }
@@ -216,6 +218,9 @@ function power(b){
   const d=R.i?n.b-R.notes[R.i-1].b:1;
   return {p:n.spent?0:Math.max(0,Math.min(1,(b-n.b+d)/d)),zone:R.win/d,go:!n.spent&&b>=n.b-R.win,full:!n.spent&&b>=n.b,spent:n.spent};
 }
+// how close a caught note was: perfect within 35 ms (less at fast tempos), good within two thirds of the window
+const RATE=['Perfect','Good','Just made it'];
+function rate(ms){const w=R.win*R.spb*1000,a=Math.abs(ms);return a<=Math.min(35,w*.3)?0:a<=w*.65?1:2}
 function say(t,c){$('say').textContent=t;$('say').style.color=c||'#fff3e0'}
 function hop(b,h){if(!R.arc&&!R.fall){const y=yNow(b);R.arc={t0:b,t1:b+.2,y0:y,y1:y,h}}}
 function thud(){if(!R.demo)tone(130,ctx.currentTime,.04,.08)}
@@ -230,9 +235,9 @@ function press(b){                               // every tap gets an answer you
     const y=yNow(b);R.fall=null;
     R.arc={t0:b,t1:Math.max(n.b+LAND,b+.15),y0:Math.max(y,H(0)),y1:H(n.k),h:16};
     R.cur=R.i;R.i++;n.res=1;
-    if(!R.demo){const ms=Math.round(e*R.spb*1000);R.errs.push(ms);
+    if(!R.demo){const ms=Math.round(e*R.spb*1000),r=rate(ms);R.errs.push(ms);R.rate[r]++;
       tone(n.f,ctx.currentTime,Math.max(.08,(n.d*.85-e)*R.spb),.09);
-      say(Math.abs(ms)<=35?'On the beat':ms<0?-ms+' ms early':ms+' ms late',Math.abs(ms)<=35?'#f0e05a':'')}
+      say(r?RATE[r]+' · '+Math.abs(ms)+' ms '+(ms<0?'early':'late'):RATE[0],r?'':'#f0e05a')}
   }else if(b<R.end){
     const w=power(b),p=w?w.p:0,falling=!!R.fall;thud();
     // under 40% (a late or double tap) is harmless; above that the weak jump uses up the charge
@@ -246,7 +251,7 @@ function miss(b){
   const n=R.notes[R.i],t0=Math.min(b,n.b+R.win+.06);
   R.fall={t0,t1:Math.max(t0+.1,n.b+Math.min(.36+(n.d-.5)*.35,.75)),y:R.cur<0?H(0):H(R.notes[R.cur].k)};
   R.arc=null;R.cur=R.i;R.i++;n.res=-1;n.back=R.fall.t1;if(!n.spent)say('Missed');
-  if(!R.demo)tone(420,ctx.currentTime,.16,.05,null,110);
+  if(!R.demo){const f=R.cur>0?R.notes[R.cur-1].f:330;tone(f,ctx.currentTime,Math.min(.6,(R.fall.t1-t0)*R.spb),.07,null,f/3,'triangle')}   // a soft slide down as the snail falls
 }
 function step(b){
   const late=R.win+Math.min(.06,.04/R.spb);      // a tap can reach the page a moment after it happened
@@ -305,11 +310,14 @@ function drawGame(b){
   const fx=X(R.end),fy=Hh-H(R.notes[R.notes.length-1].k)-26;
   if(fx<W+20){g.fillStyle='#fff';g.fillRect(fx,fy,2,26);for(let i=0;i<12;i++){g.fillStyle=(i+(i/4|0))%2?'#fff':'#2a0d0b';g.fillRect(fx+2+(i%4)*3,fy+(i/4|0)*3,3,3)}}
   if(!R.fall)me();
-  if(pw){                                        // power bar; the green end is strong enough to reach
+  const fa=R.demo?1:FADE[Math.min(FADE.length-1,save.fade[save.lev]||0)];
+  if(pw&&fa){                                    // power bar; the green end is strong enough to reach; it fades as you improve
+    g.globalAlpha=fa;
     const w=Math.min(W-16,150),x=Math.round((W-w)/2),q=Math.ceil(32/K),i=w-4,zw=Math.round(i*pw.zone);
     g.fillStyle=pw.spent?'#b5a29c':'#fff';g.fillRect(x,q,w,9);g.fillStyle='#2a0d0b';g.fillRect(x+1,q+1,w-2,7);
     g.fillStyle='#1d5c3c';g.fillRect(x+2+i-zw,q+2,zw,5);
     g.fillStyle=pw.full?'#fff':pw.go?GO:'#f0e05a';g.fillRect(x+2,q+2,Math.round(i*pw.p),5);
+    g.globalAlpha=1;
   }
 }
 
@@ -409,15 +417,21 @@ function frame(){
   step(b);drawGame(b);drawScore(b);
   if(b>R.end+.6){if(R.demo)R=newRun(true);else finish()}
 }
+function jingle(){const t=ctx.currentTime+.15;[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.12,i<3?.11:.4,.06,null,0,'triangle'))}
 function finish(){
   R.done=true;hush();$('alt').hidden=true;const n=R.notes.length,h=R.errs.length,pc=Math.round(100*h/n),pass=pc>=80;
   const m=h?R.errs.reduce((a,c)=>a+c,0)/h:0,sd=h>1?Math.sqrt(R.errs.reduce((a,c)=>a+(c-m)**2,0)/(h-1)):0;
   const old=save.best[save.lev]||0;save.best[save.lev]=Math.max(old,pc);
   $('ct').textContent=pass?'Level clear':'Try again';
-  $('c1').textContent=h+' of '+n+' notes'+(R.early?', '+R.early+' too early':'')+(R.extra?', '+R.extra+' extra tap'+(R.extra>1?'s':''):'')+'. '+(pass?'':'80% clears the level. ')+'Best: '+save.best[save.lev]+'%.';
+  const [rp,rg,rj]=R.rate;
+  $('c1').textContent=h+' of '+n+' notes'+(h?' ('+[rp&&rp+' perfect',rg&&rg+' good',rj&&rj+' just made it'].filter(Boolean).join(', ')+')':'')+(R.early?', '+R.early+' too early':'')+(R.extra?', '+R.extra+' extra tap'+(R.extra>1?'s':''):'')+'. '+(pass?'':'80% clears the level. ')+'Best: '+save.best[save.lev]+'%.';
   $('c2').textContent=h>1?'Average '+Math.abs(Math.round(m))+' ms '+(m<0?'early':'late')+', spread ±'+Math.round(sd)+' ms.':'If you tapped in time and still missed, set up the timing below.';
   const f=$('fix');f.hidden=!(h>=8&&Math.abs(m)>=20);f.textContent='Cancel that '+Math.abs(Math.round(m))+' ms offset';
   f.onclick=()=>{save.cal+=m/1000;keep();f.hidden=true;$('c2').textContent='Timing adjusted for the next run.'};
+  // steady timing fades this level's power bar a step; a run that doesn't clear brings it back a step
+  const fd=save.fade[save.lev]||0,nf=pass&&pc>=90&&sd<=45?Math.min(FADE.length-1,fd+1):!pass?Math.max(0,fd-1):fd;
+  if(nf!=fd){save.fade[save.lev]=nf;$('c2').textContent+=nf>fd?(nf==FADE.length-1?' Steady timing: the power bar is gone on this level. Trust the beat.':' Steady timing: the power bar fades a little on this level.'):' The power bar comes back a little on this level.'}
+  if(pass)jingle();
   const up=pass&&typeof save.lev=='number'&&save.lev<LEVELS.length-1;if(up)save.lev++;
   keep();$('card').hidden=false;say('');ui(up||pass&&save.lev===LEVELS.length-1?'Play next':'Play again');
 }
