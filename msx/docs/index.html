@@ -112,7 +112,7 @@
 
     <h3 id="carts">Cartridges, tape and dumps</h3>
     <ul class="features">
-      <li><b>Cartridges:</b> a cartridge ROM goes in slot 1. Plain ROMs and four common mega-ROM mappers are supported: Konami, Konami SCC, ASCII 8K and ASCII 16K. <b>Automatic</b> picks the mapper; choose one yourself if a game does not start.</li>
+      <li><b>Cartridges:</b> choose the slot first, <b>1</b> or <b>3</b> (the machine's two cartridge slots), then insert the ROM; each slot can hold its own cartridge, and <b>Remove</b> and <b>Mapper</b> act on the slot chosen. Plain ROMs and four common mega-ROM mappers are supported: Konami, Konami SCC, ASCII 8K and ASCII 16K. <b>Automatic</b> picks the mapper; choose one yourself if a game does not start.</li>
       <li><b>Loading from tape:</b> insert a <code>.cas</code> tape file and type the command the emulator shows: <code>CLOAD</code> for a BASIC program, <code>BLOAD"CAS:",R</code> for machine code, <code>RUN"CAS:"</code> for an ASCII file. Loading is instant, and the tape moves on to the next file each time.</li>
       <li><b>Saving to tape:</b> <code>CSAVE</code>, <code>BSAVE</code> and <code>SAVE"CAS:"</code> record to a new tape, which <b>Save recording</b> downloads as a <code>.cas</code> file.</li>
       <li><b>Real tape signal:</b> tick it and the BIOS's own tape routines run instead, with the bytes travelling as 1,200 baud tones. To load, give the load command and press <b>Play</b>. The tape moves only while the computer holds the cassette motor on, as with a recorder plugged into the remote socket, so it stops by itself after each file and the next load carries on from there; <b>Rewind</b> goes back to the start. The line beside the buttons shows whether the tape is moving and what is passing the head: silence, header tone or data. Saving needs no button: whatever the computer sends to the cassette output while its motor line is on is decoded into the recording. A file's first block follows 6.7 seconds of tone, and each kilobyte takes about nine seconds; choose <b>Full speed</b> to shorten the wait.</li>
@@ -259,7 +259,7 @@
       <tr><td class="mono">0</td><td>BIOS and BASIC ROM at <code>0000h</code>–<code>7FFFh</code>; the firmware ROM at <code>8000h</code>; on the HB-55P its 16K of RAM at <code>C000h</code></td></tr>
       <tr><td class="mono">1</td><td>Cartridge slot</td></tr>
       <tr><td class="mono">2</td><td>On the HB-75P, 64K of RAM</td></tr>
-      <tr><td class="mono">3</td><td>Second cartridge slot (empty in the emulator)</td></tr>
+      <tr><td class="mono">3</td><td>Second cartridge slot</td></tr>
     </table></div>
     <p>A page whose slot has nothing at that address reads <code>FFh</code>.</p>
 
@@ -334,7 +334,6 @@
     <ul class="features">
       <li><b>Tape:</b> with Real tape signal the tones are ideal square waves at exactly 1,200 baud: no noise and no speed error. Only the standard 1,200 baud is played and decoded: a tape saved at the 2,400 baud setting is not understood. The tape is not heard through the speaker.</li>
       <li><b>Joysticks, printer and disk drives</b></li>
-      <li><b>The second cartridge slot</b></li>
     </ul>
 
     <footer><a href="../">&larr; Back to MSX: Sony HB-55P</a> · <a href="../../emulators/">Emulators</a> · <a href="../../">All projects</a></footer>

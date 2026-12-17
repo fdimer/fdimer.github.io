@@ -182,7 +182,7 @@
       <li><b>stop:</b> click it beside any register and enter a hex value. The run halts at the end of the instruction that changes the register to that value, in every run mode. <b>Clear</b> removes the stop.</li>
       <li><b>Flags:</b> the bits of P: N, V, B, D, I, Z and C; a lit button is a set flag. Click one to toggle it.</li>
       <li><b>/IRQ line and NMI pending:</b> the level on the interrupt request pin, and whether an NMI edge is waiting to be taken.</li>
-      <li><b>State:</b> running, reset (while /RES is low), stopped by RDY, or jammed (after an undocumented opcode; reset to recover).</li>
+      <li><b>State:</b> running, reset (while /RES is low), stopped by RDY, or jammed (after one of the twelve opcodes that halt the processor; reset to recover).</li>
       <li><b>Fold:</b> collapses the panel.</li>
     </ol>
 
@@ -287,12 +287,12 @@
     <h3 id="hw-verify">Verification and limits</h3>
     <ul class="features">
       <li><b>Klaus Dormann's functional test</b> passes, decimal mode included, in the published number of cycles.</li>
-      <li><b>SingleStepTests:</b> all 1,510,000 cases for the 151 documented opcodes match the real chip, including the address, data and read/write of every bus cycle.</li>
+      <li><b>SingleStepTests:</b> all 2,440,000 cases for 244 opcodes (the 151 documented ones and the 93 undocumented ones that do something) match the real chip, including the address, data and read/write of every bus cycle.</li>
       <li><b>Assembler:</b> all 151 documented opcodes assemble to the expected bytes.</li>
     </ul>
     <p>Known limits:</p>
     <ul class="features">
-      <li>Undocumented opcodes are not emulated: the CPU stops, the state shows jammed and the disassembly shows <code>???</code>. Reset to recover.</li>
+      <li>The undocumented opcodes of the NMOS 6502 work as on the real chip, and the assembler and disassembler know them by their usual names (<code>SLO</code>, <code>RLA</code>, <code>SRE</code>, <code>RRA</code>, <code>SAX</code>, <code>LAX</code>, <code>DCP</code>, <code>ISC</code>, the extra <code>NOP</code>s and the rest). Twelve opcodes halt a real 6502, and here too: the state shows jammed and the disassembly shows <code>???</code>; reset to recover. Six more (<code>ANE</code>, <code>LXA</code>, <code>SHA</code>, <code>SHX</code>, <code>SHY</code>, <code>TAS</code>) depend on analogue effects that vary from chip to chip; they behave the way the SingleStepTests record them.</li>
       <li>During clock stepping, registers and memory update together at the end of each instruction, not partway through it. Bus activity on the pins is exact for every cycle.</li>
       <li>RDY holds the read cycle in place, but the value read is the one present when the instruction started.</li>
       <li>Interrupts are taken at instruction boundaries. Rare hardware quirks, such as an NMI hijacking a BRK, are not modelled.</li>

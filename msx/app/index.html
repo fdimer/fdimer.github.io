@@ -392,6 +392,7 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
           <span class="osbkeys mono" id="mxKeysDown"></span>
         </div>
         <div class="row">
+          <label class="inline" for="mxCartSlot" title="The HB-55P and HB-75P have two cartridge slots: primary slot 1 (the top one) and primary slot 3">Slot <select id="mxCartSlot"><option value="1">1</option><option value="3">3</option></select></label>
           <button id="mxCartIn" type="button">Insert cartridge…</button><input type="file" id="mxCartFile" hidden>
           <span class="mono tapeinfo" id="mxCartInfo">No cartridge</span>
           <label class="inline" for="mxMapper">Mapper <select id="mxMapper"><option value="auto">Automatic</option><option value="plain">Plain ROM</option><option value="konami">Konami</option><option value="scc">Konami SCC</option><option value="ascii8">ASCII 8K</option><option value="ascii16">ASCII 16K</option></select></label>
@@ -616,6 +617,7 @@ class Z80 {
   }
   reset() {
     this.a = 0xFF; this.f = 0xFF; this.b = this.c = this.d = this.e = this.h = this.l = 0;
+    this.wz = 0; this.q = 0;      // the two internal registers that leak into the undocumented flags (see step)
     this.a_ = this.f_ = this.b_ = this.c_ = this.d_ = this.e_ = this.h_ = this.l_ = 0;
     this.ix = this.iy = 0xFFFF; this.sp = 0xFFFF; this.pc = 0; this.i = 0; this.r = 0;
     this.iff1 = this.iff2 = 0; this.im = 0; this.halted = false; this.eiDelay = false;
@@ -623,14 +625,15 @@ class Z80 {
   }
   snapshot() {
     const s = {};
-    for (const k of ['a','f','b','c','d','e','h','l','a_','f_','b_','c_','d_','e_','h_','l_','ix','iy','sp','pc','i','r','iff1','iff2','im','halted']) s[k] = this[k];
+    for (const k of ['a','f','b','c','d','e','h','l','a_','f_','b_','c_','d_','e_','h_','l_','ix','iy','sp','pc','i','r','iff1','iff2','im','halted','wz','q']) s[k] = this[k];
     return s;
   }
   // pairs
   get bc() { return (this.b << 8) | this.c; } set bc(v) { this.b = (v >> 8) & 0xFF; this.c = v & 0xFF; }
   get de() { return (this.d << 8) | this.e; } set de(v) { this.d = (v >> 8) & 0xFF; this.e = v & 0xFF; }
   get hl() { return (this.h << 8) | this.l; } set hl(v) { this.h = (v >> 8) & 0xFF; this.l = v & 0xFF; }
-  get af() { return (this.a << 8) | this.f; } set af(v) { this.a = (v >> 8) & 0xFF; this.f = v & 0xFF; }
+  get af() { return (this.a << 8) | this._f; } set af(v) { this.a = (v >> 8) & 0xFF; this._f = v & 0xFF; }      // (POP AF does not count as changing the flags)
+  get f() { return this._f; } set f(v) { this._f = v; this.fch = true; }
 
   // ---- bus cycles ----
   fetch() {
@@ -678,7 +681,7 @@ class Z80 {
   idxAddr(xy) {
     if (!xy) return this.hl;
     const d = sgn(this.imm()); this.idle(5);
-    return ((xy === 1 ? this.ix : this.iy) + d) & 0xFFFF;
+    return (this.wz = ((xy === 1 ? this.ix : this.iy) + d) & 0xFFFF);
   }
   cond(y) {
     const f = this.f;
@@ -768,7 +771,7 @@ class Z80 {
       const a = this.pc, v = this.bus.read(a);
       if (this.log) this.cyc.push({ k: 'M1', a, d: v, rf: (this.i << 8) | this.r });
       this.r = (this.r & 0x80) | ((this.r + 1) & 0x7F);
-      this.idle(1); this.push(this.pc); this.pc = 0x0066;
+      this.idle(1); this.push(this.pc); this.pc = this.wz = 0x0066; this.q = 0;
       this.lastEvent = 'NMI';
       return this.cyc;
     }
@@ -789,6 +792,7 @@ class Z80 {
         // IM 0: supports an RST opcode placed on the data bus
         this.push(this.pc); this.pc = ((vec & 0xC7) === 0xC7) ? (vec & 0x38) : 0x0038;
       }
+      this.wz = this.pc; this.q = 0;
       this.lastEvent = 'INT';
       return this.cyc;
     }
@@ -799,17 +803,21 @@ class Z80 {
       this.r = (this.r & 0x80) | ((this.r + 1) & 0x7F);
       return this.cyc;
     }
+    // Q is a copy of the flags when the last instruction changed them and 0 when it did not: SCF and CCF show it.
+    // WZ (also called MEMPTR) is the processor's scratch address register: BIT n,(HL) shows its high byte.
+    this.fch = false;
     let op = this.fetch(), xy = 0;
-    while (op === 0xDD || op === 0xFD) { xy = op === 0xDD ? 1 : 2; op = this.fetch(); }
+    while (op === 0xDD || op === 0xFD) { xy = op === 0xDD ? 1 : 2; this.q = 0; op = this.fetch(); }      // (a prefix counts as an instruction that leaves the flags alone)
     if (op === 0xCB) {
       if (xy) {
         const base = xy === 1 ? this.ix : this.iy;
-        const addr = (base + sgn(this.imm())) & 0xFFFF;
+        const addr = this.wz = (base + sgn(this.imm())) & 0xFFFF;
         const o = this.mr(this.pc); this.pc = (this.pc + 1) & 0xFFFF; this.idle(2);
         this.execCBIdx(o, addr);
       } else this.execCB(this.fetch());
     } else if (op === 0xED) this.execED(this.fetch());
     else this.execMain(op, xy);
+    this.q = this.fch ? this._f : 0;
     return this.cyc;
   }
 
@@ -819,26 +827,26 @@ class Z80 {
       switch (z) {
         case 0:
           if (y === 0) {}
-          else if (y === 1) { let t = this.a; this.a = this.a_; this.a_ = t; t = this.f; this.f = this.f_; this.f_ = t; }
-          else if (y === 2) { this.idle(1); const d = sgn(this.imm()); this.b = (this.b - 1) & 0xFF; if (this.b) { this.idle(5); this.pc = (this.pc + d) & 0xFFFF; } }
-          else if (y === 3) { const d = sgn(this.imm()); this.idle(5); this.pc = (this.pc + d) & 0xFFFF; }
-          else { const d = sgn(this.imm()); if (this.cond(y - 4)) { this.idle(5); this.pc = (this.pc + d) & 0xFFFF; } }
+          else if (y === 1) { let t = this.a; this.a = this.a_; this.a_ = t; t = this._f; this._f = this.f_; this.f_ = t; }
+          else if (y === 2) { this.idle(1); const d = sgn(this.imm()); this.b = (this.b - 1) & 0xFF; if (this.b) { this.idle(5); this.pc = this.wz = (this.pc + d) & 0xFFFF; } }
+          else if (y === 3) { const d = sgn(this.imm()); this.idle(5); this.pc = this.wz = (this.pc + d) & 0xFFFF; }
+          else { const d = sgn(this.imm()); if (this.cond(y - 4)) { this.idle(5); this.pc = this.wz = (this.pc + d) & 0xFFFF; } }
           break;
         case 1:
           if (!q) this.setRP(p, this.imm16(), xy);
-          else { this.idle(7); this.setHL(this.add16(this.getHL(xy), this.getRP(p, xy)), xy); }
+          else { this.idle(7); const hl = this.getHL(xy); this.wz = (hl + 1) & 0xFFFF; this.setHL(this.add16(hl, this.getRP(p, xy)), xy); }
           break;
         case 2: {
           if (!q) {
-            if (p === 0) this.mw(this.bc, this.a);
-            else if (p === 1) this.mw(this.de, this.a);
-            else if (p === 2) { const n = this.imm16(), v = this.getHL(xy); this.mw(n, v & 0xFF); this.mw(n + 1, v >> 8); }
-            else this.mw(this.imm16(), this.a);
+            if (p === 0) { this.mw(this.bc, this.a); this.wz = this.a << 8 | ((this.c + 1) & 0xFF); }
+            else if (p === 1) { this.mw(this.de, this.a); this.wz = this.a << 8 | ((this.e + 1) & 0xFF); }
+            else if (p === 2) { const n = this.imm16(), v = this.getHL(xy); this.mw(n, v & 0xFF); this.mw(n + 1, v >> 8); this.wz = (n + 1) & 0xFFFF; }
+            else { const n = this.imm16(); this.mw(n, this.a); this.wz = this.a << 8 | ((n + 1) & 0xFF); }
           } else {
-            if (p === 0) this.a = this.mr(this.bc);
-            else if (p === 1) this.a = this.mr(this.de);
-            else if (p === 2) { const n = this.imm16(); const lo = this.mr(n), hi = this.mr(n + 1); this.setHL((hi << 8) | lo, xy); }
-            else this.a = this.mr(this.imm16());
+            if (p === 0) { this.a = this.mr(this.bc); this.wz = (this.bc + 1) & 0xFFFF; }
+            else if (p === 1) { this.a = this.mr(this.de); this.wz = (this.de + 1) & 0xFFFF; }
+            else if (p === 2) { const n = this.imm16(); const lo = this.mr(n), hi = this.mr(n + 1); this.setHL((hi << 8) | lo, xy); this.wz = (n + 1) & 0xFFFF; }
+            else { const n = this.imm16(); this.a = this.mr(n); this.wz = (n + 1) & 0xFFFF; }
           }
           break;
         }
@@ -850,7 +858,7 @@ class Z80 {
         }
         case 6:
           if (y === 6) {
-            if (xy) { const d = sgn(this.imm()); const n = this.imm(); this.idle(2); this.mw(((xy === 1 ? this.ix : this.iy) + d) & 0xFFFF, n); }
+            if (xy) { const d = sgn(this.imm()); const n = this.imm(); this.idle(2); this.mw(this.wz = ((xy === 1 ? this.ix : this.iy) + d) & 0xFFFF, n); }
             else this.mw(this.hl, this.imm());
           } else this.setR(y, this.imm(), xy);
           break;
@@ -863,8 +871,8 @@ class Z80 {
             case 3: this.a = ((a >> 1) | ((f & FC) << 7)) & 0xFF; this.f = (f & (FS | FZ | FPV)) | (this.a & 0x28) | (a & 1); break;
             case 4: this.daa(); break;
             case 5: this.a = a ^ 0xFF; this.f = (f & (FS | FZ | FPV | FC)) | FH | FN | (this.a & 0x28); break;
-            case 6: this.f = (f & (FS | FZ | FPV)) | FC | (a & 0x28); break;
-            case 7: this.f = (f & (FS | FZ | FPV)) | ((f & FC) ? FH : FC) | (a & 0x28); break;
+            case 6: this.f = (f & (FS | FZ | FPV)) | FC | (((this.q ^ f) | a) & 0x28); break;      // SCF, CCF: bits 3 and 5 come from A, and also from the old flags if the last instruction left them alone
+            case 7: this.f = (f & (FS | FZ | FPV)) | ((f & FC) ? FH : FC) | (((this.q ^ f) | a) & 0x28); break;
           }
           break;
         }
@@ -878,10 +886,10 @@ class Z80 {
       this.alu(y, z === 6 ? this.mr(this.idxAddr(xy)) : this.getR(z, xy));
     } else {
       switch (z) {
-        case 0: this.idle(1); if (this.cond(y)) this.pc = this.pop(); break;
+        case 0: this.idle(1); if (this.cond(y)) this.pc = this.wz = this.pop(); break;
         case 1:
           if (!q) this.setRP2(p, this.pop(), xy);
-          else if (p === 0) this.pc = this.pop();
+          else if (p === 0) this.pc = this.wz = this.pop();
           else if (p === 1) {
             let t;
             t = this.b; this.b = this.b_; this.b_ = t; t = this.c; this.c = this.c_; this.c_ = t;
@@ -891,29 +899,29 @@ class Z80 {
           else if (p === 2) this.pc = this.getHL(xy);
           else { this.idle(2); this.sp = this.getHL(xy); }
           break;
-        case 2: { const n = this.imm16(); if (this.cond(y)) this.pc = n; break; }
+        case 2: { const n = this.wz = this.imm16(); if (this.cond(y)) this.pc = n; break; }
         case 3:
           switch (y) {
-            case 0: this.pc = this.imm16(); break;
-            case 2: { const n = this.imm(); this.ioOut((this.a << 8) | n, this.a); break; }
-            case 3: { const n = this.imm(); this.a = this.ioIn((this.a << 8) | n); break; }
+            case 0: this.pc = this.wz = this.imm16(); break;
+            case 2: { const n = this.imm(); this.ioOut((this.a << 8) | n, this.a); this.wz = this.a << 8 | ((n + 1) & 0xFF); break; }
+            case 3: { const n = this.imm(), p = (this.a << 8) | n; this.a = this.ioIn(p); this.wz = (p + 1) & 0xFFFF; break; }
             case 4: {
               const lo = this.mr(this.sp), hi = this.mr(this.sp + 1); this.idle(1);
               const v = this.getHL(xy); this.mw(this.sp + 1, v >> 8); this.mw(this.sp, v & 0xFF); this.idle(2);
-              this.setHL((hi << 8) | lo, xy); break;
+              this.setHL(this.wz = (hi << 8) | lo, xy); break;
             }
             case 5: { const t = this.de; this.de = this.hl; this.hl = t; break; }
             case 6: this.iff1 = this.iff2 = 0; break;
             case 7: this.iff1 = this.iff2 = 1; this.eiDelay = true; break;
           }
           break;
-        case 4: { const n = this.imm16(); if (this.cond(y)) { this.idle(1); this.push(this.pc); this.pc = n; } break; }
+        case 4: { const n = this.wz = this.imm16(); if (this.cond(y)) { this.idle(1); this.push(this.pc); this.pc = n; } break; }
         case 5:
           if (!q) { this.idle(1); this.push(this.getRP2(p, xy)); }
-          else if (p === 0) { const n = this.imm16(); this.idle(1); this.push(this.pc); this.pc = n; }
+          else if (p === 0) { const n = this.wz = this.imm16(); this.idle(1); this.push(this.pc); this.pc = n; }
           break;
         case 6: this.alu(y, this.imm()); break;
-        case 7: this.idle(1); this.push(this.pc); this.pc = y << 3; break;
+        case 7: this.idle(1); this.push(this.pc); this.pc = this.wz = y << 3; break;
       }
     }
   }
@@ -922,7 +930,7 @@ class Z80 {
     const x = op >> 6, y = (op >> 3) & 7, z = op & 7;
     if (z === 6) {
       const ad = this.hl, v = this.mr(ad); this.idle(1);
-      if (x === 1) { this.bit(y, v, v); return; }
+      if (x === 1) { this.bit(y, v, this.wz >> 8); return; }      // BIT n,(HL): bits 3 and 5 are WZ's
       this.mw(ad, x === 0 ? this.rot(y, v) : x === 2 ? v & ~(1 << y) : v | (1 << y));
       return;
     }
@@ -945,17 +953,17 @@ class Z80 {
     const x = op >> 6, y = (op >> 3) & 7, z = op & 7, p = y >> 1, q = y & 1;
     if (x === 1) {
       switch (z) {
-        case 0: { const v = this.ioIn(this.bc); this.f = (this.f & FC) | SZ53P[v]; if (y !== 6) this.setR(y, v, 0); break; }
-        case 1: this.ioOut(this.bc, y === 6 ? 0 : this.getR(y, 0)); break;
-        case 2: this.idle(7); if (!q) this.sbc16(this.getRP(p, 0)); else this.adc16(this.getRP(p, 0)); break;
+        case 0: { const v = this.ioIn(this.bc); this.wz = (this.bc + 1) & 0xFFFF; this.f = (this.f & FC) | SZ53P[v]; if (y !== 6) this.setR(y, v, 0); break; }
+        case 1: this.ioOut(this.bc, y === 6 ? 0 : this.getR(y, 0)); this.wz = (this.bc + 1) & 0xFFFF; break;
+        case 2: this.idle(7); this.wz = (this.hl + 1) & 0xFFFF; if (!q) this.sbc16(this.getRP(p, 0)); else this.adc16(this.getRP(p, 0)); break;
         case 3: {
-          const n = this.imm16();
+          const n = this.imm16(); this.wz = (n + 1) & 0xFFFF;
           if (!q) { const v = this.getRP(p, 0); this.mw(n, v & 0xFF); this.mw(n + 1, v >> 8); }
           else { const lo = this.mr(n), hi = this.mr(n + 1); this.setRP(p, (hi << 8) | lo, 0); }
           break;
         }
         case 4: { const v = this.a; this.a = 0; this.sub8(v, 0, true); break; }
-        case 5: this.pc = this.pop(); this.iff1 = this.iff2; break;
+        case 5: this.pc = this.wz = this.pop(); this.iff1 = this.iff2; break;
         case 6: this.im = [0, 0, 1, 2, 0, 0, 1, 2][y]; break;
         case 7:
           switch (y) {
@@ -963,36 +971,49 @@ class Z80 {
             case 1: this.idle(1); this.r = this.a; break;
             case 2: this.idle(1); this.a = this.i; this.f = (this.f & FC) | SZ53[this.a] | (this.iff2 ? FPV : 0); break;
             case 3: this.idle(1); this.a = this.r; this.f = (this.f & FC) | SZ53[this.a] | (this.iff2 ? FPV : 0); break;
-            case 4: { const v = this.mr(this.hl); this.idle(4); this.mw(this.hl, ((this.a << 4) | (v >> 4)) & 0xFF); this.a = (this.a & 0xF0) | (v & 0x0F); this.f = (this.f & FC) | SZ53P[this.a]; break; }
-            case 5: { const v = this.mr(this.hl); this.idle(4); this.mw(this.hl, ((v << 4) | (this.a & 0x0F)) & 0xFF); this.a = (this.a & 0xF0) | (v >> 4); this.f = (this.f & FC) | SZ53P[this.a]; break; }
+            case 4: { const v = this.mr(this.hl); this.wz = (this.hl + 1) & 0xFFFF; this.idle(4); this.mw(this.hl, ((this.a << 4) | (v >> 4)) & 0xFF); this.a = (this.a & 0xF0) | (v & 0x0F); this.f = (this.f & FC) | SZ53P[this.a]; break; }
+            case 5: { const v = this.mr(this.hl); this.wz = (this.hl + 1) & 0xFFFF; this.idle(4); this.mw(this.hl, ((v << 4) | (this.a & 0x0F)) & 0xFF); this.a = (this.a & 0xF0) | (v >> 4); this.f = (this.f & FC) | SZ53P[this.a]; break; }
           }
           break;
       }
     } else if (x === 2 && z <= 3 && y >= 4) {
+      // The block instructions. When one of the repeating ones goes round again (it does so by stepping PC back over
+      // itself) bits 3 and 5 of the flags are taken from the high byte of PC, and WZ is left at PC + 1.
       const inc = (y & 1) ? -1 : 1, rep = y >= 6;
+      const again = () => { this.idle(5); this.pc = (this.pc - 2) & 0xFFFF; this.wz = (this.pc + 1) & 0xFFFF; this._f = (this._f & ~0x28) | ((this.pc >> 8) & 0x28); };
       if (z === 0) { // LDI/LDD/LDIR/LDDR
         const v = this.mr(this.hl); this.mw(this.de, v); this.idle(2);
         this.hl = this.hl + inc; this.de = this.de + inc; this.bc = this.bc - 1;
         const n = (v + this.a) & 0xFF;
         this.f = (this.f & (FS | FZ | FC)) | (this.bc ? FPV : 0) | (n & F3) | ((n & 0x02) ? F5 : 0);
-        if (rep && this.bc) { this.idle(5); this.pc = (this.pc - 2) & 0xFFFF; }
+        if (rep && this.bc) again();
       } else if (z === 1) { // CPI/CPD/CPIR/CPDR
         const v = this.mr(this.hl); this.idle(5);
         const r = (this.a - v) & 0xFF, h = (this.a ^ v ^ r) & FH;
-        this.hl = this.hl + inc; this.bc = this.bc - 1;
+        this.hl = this.hl + inc; this.bc = this.bc - 1; this.wz = (this.wz + inc) & 0xFFFF;
         const n = (r - (h ? 1 : 0)) & 0xFF;
         this.f = (this.f & FC) | FN | (r & 0x80) | (r ? 0 : FZ) | h | (this.bc ? FPV : 0) | (n & F3) | ((n & 0x02) ? F5 : 0);
-        if (rep && this.bc && r) { this.idle(5); this.pc = (this.pc - 2) & 0xFFFF; }
-      } else if (z === 2) { // INI/IND/INIR/INDR
-        this.idle(1); const v = this.ioIn(this.bc); this.mw(this.hl, v);
-        this.b = (this.b - 1) & 0xFF; this.hl = this.hl + inc;
-        this.f = (SZ53[this.b] & ~FPV) | FN | (this.f & FC);
-        if (rep && this.b) { this.idle(5); this.pc = (this.pc - 2) & 0xFFFF; }
-      } else { // OUTI/OUTD/OTIR/OTDR
-        this.idle(1); const v = this.mr(this.hl); this.b = (this.b - 1) & 0xFF;
-        this.ioOut(this.bc, v); this.hl = this.hl + inc;
-        this.f = (SZ53[this.b] & ~FPV) | FN | (this.f & FC);
-        if (rep && this.b) { this.idle(5); this.pc = (this.pc - 2) & 0xFFFF; }
+        if (rep && this.bc && r) again();
+      } else {
+        // The I/O ones: S, Z and bits 3 and 5 come from B after it is counted down, N is bit 7 of the byte moved, and
+        // H and C are the carry of that byte added to a second number: C + 1 or C - 1 for the inputs, L (after HL
+        // has moved) for the outputs. P/V is the parity of the low three bits of that sum, exclusive-or B.
+        let v, k;
+        if (z === 2) { // INI/IND/INIR/INDR
+          this.idle(1); v = this.ioIn(this.bc); this.wz = (this.bc + inc) & 0xFFFF; this.mw(this.hl, v);
+          this.b = (this.b - 1) & 0xFF; this.hl = this.hl + inc; k = v + ((this.c + inc) & 0xFF);
+        } else { // OUTI/OUTD/OTIR/OTDR
+          this.idle(1); v = this.mr(this.hl); this.b = (this.b - 1) & 0xFF;
+          this.ioOut(this.bc, v); this.hl = this.hl + inc; this.wz = (this.bc + inc) & 0xFFFF; k = v + this.l;
+        }
+        const b = this.b, par = x => SZ53P[x & 0xFF] & FPV;
+        let f = SZ53[b] | ((v & 0x80) ? FN : 0) | (k > 255 ? FH | FC : 0) | par((k & 7) ^ b);
+        if (rep && b) {
+          // going round again changes P/V, and H when there was a carry, as well as bits 3 and 5
+          if (f & FC) { if (v & 0x80) { f ^= par((b - 1) & 7) ^ FPV; f = (f & ~FH) | ((b & 0x0F) === 0x00 ? FH : 0); } else { f ^= par((b + 1) & 7) ^ FPV; f = (f & ~FH) | ((b & 0x0F) === 0x0F ? FH : 0); } }
+          else f ^= par(b & 7) ^ FPV;
+          this.f = f; again();
+        } else this.f = f;
       }
     }
     // all other ED opcodes behave as an 8-T NOP
@@ -3365,7 +3386,7 @@ function masterReset() {
   for (const k of Object.keys(pins)) pins[k] = 1;
   cpu.nmiPending = false;
   for (const a of [msx.bios, msx.fw, msx.ram, msx.vram, msx.keys, mem]) a.fill(0);
-  msx.hasBios = msx.hasFw = false; msx.carts[1] = null; mxCartName = '';
+  msx.hasBios = msx.hasFw = false; msx.carts[1] = msx.carts[3] = null; mxCartNames = {};
   try { localStorage.removeItem(MX_ROM_KEYS.bios); localStorage.removeItem(MX_ROM_KEYS.fw); } catch (e) {}
   msx.tape = null; msx.tapePos = 0; msx.rec = []; msx.deck = null; msx.recS = null; mxTapeName = ''; mxTapeShow(); mxHeld.clear(); mxLatched.clear(); mxQueue.length = 0; mxWant.clear(); mxShow(); mxCartShow(); $('mxMsg').className = 'msg'; $('mxMsg').textContent = '';
   resetCPU();
@@ -3385,7 +3406,7 @@ dbgFields();
 const mscr = $('mxScreen'), mctx = mscr.getContext('2d'), mimg = mctx.createImageData(MSX.FW, MSX.FH);
 const MX_PAL32 = (() => { const u = new Uint32Array(16), b = new Uint8Array(u.buffer); MSX.PALETTE.forEach((c, i) => { b[i * 4] = c[0]; b[i * 4 + 1] = c[1]; b[i * 4 + 2] = c[2]; b[i * 4 + 3] = 255; }); return u; })();
 const mimg32 = new Uint32Array(mimg.data.buffer);
-let mxCartName = '';
+let mxCartNames = {};      // file names by slot
 const mxOn = () => msx.hasBios;
 function drawMx() {
   const src = msx.front;
@@ -3401,14 +3422,14 @@ const mxNote = p => { if (!p) return 'off'; const n = Math.round(12 * Math.log2(
 let mxSig = '';
 function renderMxState() {
   const keys = []; MSX_KEYS.forEach((row, r) => row.forEach((k, i) => { if (msx.keys[r] & (1 << i)) keys.push(k); }));
-  const r = msx.vreg, T = msx.tables(), st = msx.vstat, g = msx.psg, c = msx.ppiC, cart = msx.carts[1];
+  const r = msx.vreg, T = msx.tables(), st = msx.vstat, g = msx.psg, c = msx.ppiC, cart = msx.carts[1], cart3 = msx.carts[3], cartTxt = (c, n) => c ? esc(n || '') + ' · ' + c.len / 1024 + 'K ' + MSX_MAPPERS[c.type] + (c.type === 'plain' ? ' at ' + h4(c.base) + 'h' : ' · segments ' + c.bank.map(h2).join(' ')) : 'none';
   const pages = [0, 1, 2, 3].map(p => { const s = msx.slotOf(p), d = msx.device(s, p << 14) || (p === 3 && msx.device(s, 0xFFFF)) || null; return `<br>${h4(p << 14)}h–${h4((p << 14) + 0x3FFF)}h → slot <b>${s}</b> ${d ? MX_DEV[d] : '<span class="none">nothing (reads FFh)</span>'}`; }).join('');
   const tone = ch => { const p = g[ch * 2] | (g[ch * 2 + 1] & 15) << 8, on = !(g[7] & (1 << ch)), nz = !(g[7] & (8 << ch)), v = g[8 + ch]; return `${'ABC'[ch]} <b>${on ? (p ? Math.round(111861 / p) + ' Hz ' + mxNote(p) : 'period 0') : 'tone off'}</b>${nz ? ' +noise' : ''} vol <b>${v & 16 ? 'env' : v & 15}</b>`; };
   const html = `<div class="blk"><div class="hd">Slots · PPI port A = ${h2(msx.ppiA)}h</div><div class="kv">${pages.slice(4)}</div></div>
     <div class="blk"><div class="hd">Video processor (TMS9929A)</div><div class="kv">Mode <b>${MSX.MODE_NAMES[T.mode]}</b> · display <b>${r[1] & 0x40 ? 'on' : 'blanked'}</b> · frame interrupt <b>${r[1] & 0x20 ? 'enabled' : 'off'}</b><br>R0–R7 <b>${[...r].map(h2).join(' ')}</b> · status <b>${h2(st)}</b>${st & 0x80 ? ' frame' : ''}${st & 0x40 ? ' 5th-sprite' : ''}${st & 0x20 ? ' collision' : ''} · /INT <b>${msx.intOut() ? 'low' : 'high'}</b><br>Video RAM pointer <b>${h4(msx.vaddr)}h</b>${msx.vlatch >= 0 ? ' · first control byte waiting' : ''} · line <b>${msx.line}</b><br>Name table <b>${h4(T.name)}h</b> · patterns <b>${h4(T.pattern)}h</b>${T.colourLen ? ' · colours <b>' + h4(T.colour) + 'h</b>' : ''}${T.mode === 'text' ? '' : '<br>Sprite attributes <b>' + h4(T.sprAttr) + 'h</b> · sprite patterns <b>' + h4(T.sprPattern) + 'h</b> · <b>' + (r[1] & 2 ? '16×16' : '8×8') + (r[1] & 1 ? ' magnified' : '') + '</b>'}<br>Text colour <b>${MSX.COLOUR_NAMES[r[7] >> 4]}</b> · backdrop <b>${MSX.COLOUR_NAMES[r[7] & 15]}</b></div></div>
     <div class="blk"><div class="hd">PPI port C = ${h2(c)}h</div><div class="kv">Keyboard row <b>${c & 15}</b> · cassette motor <b>${c & 0x10 ? 'off' : 'on'}</b> · cassette out <b>${(c >> 5) & 1}</b> · CAPS lamp <b>${c & 0x40 ? 'off' : 'on'}</b> · key click <b>${(c >> 7) & 1}</b><br>Keys down <b>${keys.join(' ') || 'none'}</b></div></div>
     <div class="blk"><div class="hd">Sound generator (AY-3-8910)</div><div class="kv">${tone(0)}<br>${tone(1)}<br>${tone(2)}<br>Noise period <b>${g[6] & 31}</b> · envelope period <b>${g[11] | g[12] << 8}</b> shape <b>${g[13] & 15}</b> · selected register <b>${msx.psgAddr}</b></div></div>
-    <div class="blk"><div class="hd">Machine</div><div class="kv">Sony <b>${msx.machine === 'hb75p' ? 'HB-75P' : 'HB-55P'}</b> · RAM <b>${msx.ramSize / 1024}K</b> in slot ${msx.ramSlot} · interrupts taken <b>${msx.ints}</b><br>Cartridge (slot 1) <b>${cart ? esc(mxCartName) + ' · ' + cart.len / 1024 + 'K ' + MSX_MAPPERS[cart.type] + (cart.type === 'plain' ? ' at ' + h4(cart.base) + 'h' : ' · segments ' + cart.bank.map(h2).join(' ')) : 'none'}</b></div></div>`;
+    <div class="blk"><div class="hd">Machine</div><div class="kv">Sony <b>${msx.machine === 'hb75p' ? 'HB-75P' : 'HB-55P'}</b> · RAM <b>${msx.ramSize / 1024}K</b> in slot ${msx.ramSlot} · interrupts taken <b>${msx.ints}</b><br>Cartridge slot 1 <b>${cartTxt(cart, mxCartNames[1])}</b> · slot 3 <b>${cartTxt(cart3, mxCartNames[3])}</b></div></div>`;
   if (html !== mxSig) { mxSig = html; $('mxState').innerHTML = html; }
 }
 function renderMx() { drawMx(); renderMxState(); mxTapeShow(); }
@@ -3496,7 +3517,13 @@ function mxUseRom(bytes, saved) {   // 32,768 bytes without a cartridge header: 
   } else { msg.className = 'msg err'; msg.textContent = `That file is ${bytes.length.toLocaleString('en-AU')} bytes${ab ? ' and has a cartridge header' : ''}: the BIOS is 32,768 bytes and the Sony firmware 16,384. For game and program ROMs use Insert cartridge.`; return false; }
   disDirty = true; return true;
 }
-function mxCartShow() { const c = msx.carts[1]; $('mxCartInfo').textContent = c ? `Cartridge: ${mxCartName} (${c.len / 1024}K, ${MSX_MAPPERS[c.type]})` : 'No cartridge'; $('mxCartOut').hidden = !c; $('mxMapper').value = c ? c.type : 'auto'; }
+const mxSlot = () => +$('mxCartSlot').value;
+function mxCartShow() {
+  const one = k => { const c = msx.carts[k]; return c ? `slot ${k}: ${mxCartNames[k]} (${c.len / 1024}K, ${MSX_MAPPERS[c.type]})` : ''; }, both = [one(1), one(3)].filter(Boolean);
+  const c = msx.carts[mxSlot()]; $('mxCartInfo').textContent = both.length ? 'Cartridges: ' + both.join(' · ') : 'No cartridge';
+  $('mxCartOut').hidden = !c; $('mxCartOut').textContent = `Remove from slot ${mxSlot()}`; $('mxMapper').value = c ? c.type : 'auto';
+}
+$('mxCartSlot').onchange = () => mxCartShow();
 function mxSetMachine(m, quiet) {
   msx.setMachine(m); $('mxMachine').value = m; disDirty = true;
   try { localStorage.setItem(MX_MACHINE_KEY, m); } catch (e) {}
@@ -3520,15 +3547,15 @@ $('mxCartFile').onchange = () => {
   f.arrayBuffer().then(buf => {
     const bytes = new Uint8Array(buf), msg = $('mxMsg');
     if (bytes.length < 0x2000 || bytes.length > 0x400000) { msg.className = 'msg err'; msg.textContent = `${f.name} is ${bytes.length.toLocaleString('en-AU')} bytes: cartridge ROMs are 8 KB to 4 MB.`; return; }
-    const c = new MSXCart(bytes); msx.carts[1] = c; mxCartName = f.name; mxCartShow();
+    const k = mxSlot(), c = new MSXCart(bytes); msx.carts[k] = c; mxCartNames[k] = f.name; mxCartShow();
     const hdr = c.type !== 'plain' || (bytes[c.base === 0 ? 0x4000 : 0] === 0x41 && bytes[(c.base === 0 ? 0x4000 : 0) + 1] === 0x42);
-    msg.className = hdr ? 'msg ok' : 'msg'; msg.textContent = `${f.name} inserted in slot 1: ${c.len / 1024}K, ${c.type === 'plain' ? 'plain ROM at ' + h4(c.base) + 'h' : MSX_MAPPERS[c.type] + ' mapper (guessed from the code; change it beside the cartridge name if the program misbehaves)'}.${hdr ? '' : ' It has no "AB" cartridge header, so the BIOS will not start it by itself.'}${mxOn() ? ' The machine has been restarted.' : ''}`;
+    msg.className = hdr ? 'msg ok' : 'msg'; msg.textContent = `${f.name} inserted in slot ${k}: ${c.len / 1024}K, ${c.type === 'plain' ? 'plain ROM at ' + h4(c.base) + 'h' : MSX_MAPPERS[c.type] + ' mapper (guessed from the code; change it beside the cartridge name if the program misbehaves)'}.${hdr ? '' : ' It has no "AB" cartridge header, so the BIOS will not start it by itself.'}${mxOn() ? ' The machine has been restarted.' : ''}`;
     if (mxOn()) mxPowerOn(); else render();
   });
 };
-$('mxCartOut').onclick = () => { msx.carts[1] = null; mxCartName = ''; mxCartShow(); $('mxMsg').className = 'msg'; $('mxMsg').textContent = 'Cartridge removed.'; if (mxOn()) mxPowerOn(); else render(); };
-$('mxMapper').onchange = () => { const c = msx.carts[1], v = $('mxMapper').value; if (!c) { $('mxMapper').value = 'auto'; return; }
-  const n = new MSXCart(c.rom, v === 'auto' ? undefined : v); msx.carts[1] = n; mxCartShow(); $('mxMsg').className = 'msg'; $('mxMsg').textContent = `Cartridge mapper set to ${MSX_MAPPERS[n.type]}.`; if (mxOn()) mxPowerOn(); else render(); };
+$('mxCartOut').onclick = () => { const k = mxSlot(); msx.carts[k] = null; delete mxCartNames[k]; mxCartShow(); $('mxMsg').className = 'msg'; $('mxMsg').textContent = `Cartridge removed from slot ${k}.`; if (mxOn()) mxPowerOn(); else render(); };
+$('mxMapper').onchange = () => { const k = mxSlot(), c = msx.carts[k], v = $('mxMapper').value; if (!c) { $('mxMapper').value = 'auto'; return; }
+  const n = new MSXCart(c.rom, v === 'auto' ? undefined : v); msx.carts[k] = n; mxCartShow(); $('mxMsg').className = 'msg'; $('mxMsg').textContent = `Cartridge mapper set to ${MSX_MAPPERS[n.type]}.`; if (mxOn()) mxPowerOn(); else render(); };
 // ---------- memory bitmap: every bit as a pixel, tinted by region ----------
 // Each byte is a row of 8 pixels (bit 7 on the left); each strip is one 256-byte page, top to bottom; a band holds
 // up to 32 pages (8K). The background of every byte is tinted by the region it belongs to (MM.regions, by address,
@@ -3615,9 +3642,9 @@ const MM = {
     const out = [], live = (slot, a) => msx.slotOf(a >> 14) === slot;
     for (let a = 0; a < 0x8000; a += 0x2000) out.push({ label: `BIOS + BASIC ROM ${h4(a)}h-${h4(a + 0x1FFF)}h (slot 0)${msx.hasBios ? '' : ' (not loaded)'}`, base: a, bytes: 0x2000, read: x => msx.bios[x], cpu: live(0, a) });
     if (msx.hasFw && msx.fwOn) for (let a = 0x8000; a < 0xC000; a += 0x2000) out.push({ label: `Firmware ROM ${h4(a)}h-${h4(a + 0x1FFF)}h (slot 0)`, base: a, bytes: 0x2000, read: x => msx.fw[x - 0x8000], cpu: live(0, a) });
-    const c = msx.carts[1];
-    if (c && c.type === 'plain') for (let o = 0; o < c.len; o += 0x2000) { const a = c.base + o, n = Math.min(0x2000, c.len - o); out.push({ label: `Cartridge ${h4(a)}h-${h4(a + n - 1)}h (slot 1)`, base: a, bytes: n, read: x => c.rom[x - c.base], cpu: live(1, a) }); }
-    else if (c) for (let i = 0; i < 4; i++) { const a = 0x4000 + i * 0x2000; out.push({ label: `Cartridge ${h4(a)}h-${h4(a + 0x1FFF)}h (slot 1, segment ${h2(c.bank[i])}h of ${c.len / 0x2000})`, base: a, bytes: 0x2000, read: x => c.read(x), cpu: live(1, a) }); }
+    for (const k of [1, 3]) { const c = msx.carts[k];
+    if (c && c.type === 'plain') for (let o = 0; o < c.len; o += 0x2000) { const a = c.base + o, n = Math.min(0x2000, c.len - o); out.push({ label: `Cartridge ${h4(a)}h-${h4(a + n - 1)}h (slot ${k})`, base: a, bytes: n, read: x => c.rom[x - c.base], cpu: live(k, a) }); }
+    else if (c) for (let i = 0; i < 4; i++) { const a = 0x4000 + i * 0x2000; out.push({ label: `Cartridge ${h4(a)}h-${h4(a + 0x1FFF)}h (slot ${k}, segment ${h2(c.bank[i])}h of ${c.len / 0x2000})`, base: a, bytes: 0x2000, read: x => c.read(x), cpu: live(k, a) }); } }
     for (let a = msx.ramBase; a < 0x10000; a += 0x2000) out.push({ label: `RAM ${h4(a)}h-${h4(a + 0x1FFF)}h (slot ${msx.ramSlot})`, base: a, bytes: 0x2000, read: x => msx.ram[x], cpu: live(msx.ramSlot, a) });
     for (let a = 0; a < 0x4000; a += 0x2000) out.push({ label: `Video RAM ${h4(a)}h-${h4(a + 0x1FFF)}h (inside the video processor)`, base: a, bytes: 0x2000, read: x => msx.vram[x], cpu: false, space: 'v' });
     return out;

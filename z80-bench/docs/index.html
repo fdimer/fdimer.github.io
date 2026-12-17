@@ -287,6 +287,7 @@
     <h3 id="hw-verify">Verification and limits</h3>
     <ul class="features">
       <li><b>Instructions:</b> all 67 groups of the zexdoc exerciser pass, so the documented flags are correct for every instruction.</li>
+      <li><b>SingleStepTests:</b> all 1,604,000 cases pass (1,000 for each of 1,604 instructions, undocumented ones included): every register, the flags with their undocumented bits 3 and 5, memory, port writes and the length in clock periods. For that the core keeps the processor's two hidden registers, WZ and Q, which show in the flags after <code>BIT n,(HL)</code>, <code>SCF</code>, <code>CCF</code> and the block instructions.</li>
       <li><b>Timing:</b> T-state counts match the Zilog datasheet for the instructions and interrupt responses tested.</li>
       <li><b>Assembler:</b> all 1,136 instruction forms assemble to the expected bytes.</li>
     </ul>
@@ -294,7 +295,6 @@
     <ul class="features">
       <li>During clock stepping, registers and memory update together at the end of each instruction, not partway through it. The pins are exact on every T-state.</li>
       <li>In mode 0 the interrupting device can only supply an <code>RST</code> opcode.</li>
-      <li>The undocumented flag bits 3 and 5 are approximate for <code>BIT n,(HL)</code> and the block I/O instructions.</li>
     </ul>
 
     <footer><a href="../">&larr; Back to Z80 Bench</a> · <a href="../../emulators/">Emulators</a> · <a href="../../">All projects</a></footer>
