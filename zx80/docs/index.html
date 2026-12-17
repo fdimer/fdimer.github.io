@@ -116,6 +116,7 @@
     <ul class="features">
       <li><b>Loading:</b> press <b>Insert tape…</b> and choose a <code>.o</code> file (4K ROM) or a <code>.p</code> file (8K ROM), then type <code>LOAD</code> (with the 8K ROM, <code>LOAD ""</code>) and NEW LINE. Loading is instant. The emulator picks the right machine for the file and plugs in the 16K RAM pack when a program needs it.</li>
       <li><b>Saving:</b> type <code>SAVE</code> (with the 8K ROM, <code>SAVE "NAME"</code>) and the program downloads as a <code>.o</code> or <code>.p</code> file.</li>
+      <li><b>Real tape signal:</b> tick it and the ROM's own SAVE and LOAD routines run instead, with the program travelling as pulses on the tape pins. To load, insert the file, type <code>LOAD</code> (or <code>LOAD ""</code>), then press <b>Play</b>: after a second of silence the file is played into the TAPE IN pin, and the line beside the button shows how far it has got. To save, just type <code>SAVE</code>: the pulses on the tape output are recorded and, when they stop, decoded and downloaded as a <code>.o</code> or <code>.p</code> file. Both take as long as on the real machine, about four seconds for each thousand bytes, so a 16K program is five minutes; choose <b>Full speed</b> to shorten the wait. If LOAD is not waiting when the pulses arrive, the tape plays to its end and nothing is loaded: press SPACE for BREAK and try again.</li>
       <li><b>Dump RAM (.bin):</b> saves the RAM as a raw file.</li>
       <li><b>RAM listing (.txt):</b> a readable listing with the system variables, the memory areas, the BASIC program as text and a hex dump.</li>
     </ul>
@@ -337,6 +338,7 @@
     <div class="tablewrap"><table class="ref">
       <tr><th>Access</th><th>Effect</th></tr>
       <tr><td>Read with A0 low (port <code>FEh</code>)</td><td>D0–D4: the keyboard columns, low for a pressed key. D6: high on a 50 Hz machine. D7: tape input. Also starts vertical sync</td></tr>
+      <tr><td>Tape format</td><td>A bit is a burst of pulses, 150 µs high and 150 µs low: four for a 0, nine for a 1, then 1.3 ms of silence. Bytes go most significant bit first. A ZX80 tape is RAM from <code>4000h</code> to E_LINE; a ZX81 tape is the program's name (the last letter with bit 7 set), then RAM from <code>4009h</code> to E_LINE. The output is the TV/TAPE pin: a port write lifts it and a keyboard read drops it</td></tr>
       <tr><td>Any write</td><td>Ends vertical sync and clears the line counter</td></tr>
       <tr><td>ZX81: write with A0 low (<code>FEh</code>)</td><td>NMI generator on</td></tr>
       <tr><td>ZX81: write with A1 low (<code>FDh</code>)</td><td>NMI generator off</td></tr>
@@ -369,7 +371,7 @@
 
     <h3 id="hw-limits">What is not emulated</h3>
     <ul class="features">
-      <li><b>Tape signals:</b> LOAD and SAVE work on whole files instantly; the cassette waveform is not modelled.</li>
+      <li><b>Tape:</b> with Real tape signal the pulses are ideal ones: no noise, no wrong volume, no tape speed error. The picture shows no loading stripes. On a real machine the picture's sync pulses go to tape between programs as well; the recorder ignores them.</li>
       <li><b>The ZX Printer</b></li>
       <li><b>60 Hz machines:</b> the keyboard port always reports a 50 Hz machine, so the Timex Sinclair 1000's 2K of RAM is emulated but its American 60 Hz picture is not.</li>
       <li><b>The hi-res board's RAM chips</b> are not in the Memory chips panel.</li>

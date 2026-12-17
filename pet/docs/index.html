@@ -31,6 +31,7 @@
             <li><a href="#machine">The machine, the display and the keyboard</a></li>
             <li><a href="#roms">ROMs and sockets</a></li>
             <li><a href="#programs">Programs and listings</a></li>
+            <li><a href="#cassette">The cassette unit</a></li>
             <li><a href="#toolbar">Running and stepping</a></li>
             <li><a href="#memchips">Memory and I/O chips, and fault simulation</a></li>
             <li><a href="#hwpanel">PET hardware panel</a></li>
@@ -96,7 +97,7 @@
       <li><b>RAM:</b> 8K, 16K or 32K.</li>
       <li><b>Sound:</b> plays the sound that programs make on the VIA's CB2 line. Browsers only allow sound after your first click or key press.</li>
       <li><b>Load program (.prg)…:</b> see <a href="#programs">Programs and listings</a>.</li>
-      <li><b>Save BASIC program (.prg)</b> and <b>Listing (.txt)</b></li>
+      <li><b>Save BASIC program (.prg)</b> and <b>Listing (.txt)</b>. The row below them is the cassette unit: see <a href="#cassette">The cassette unit</a>.</li>
       <li><b>ROM sockets:</b> which file sits in each ROM socket on the board.</li>
       <li><b>Keyboard:</b> laid out like the PET's own graphics keyboard. The graphics character each key gives with SHIFT is drawn on its front face. SHIFT stays down for the next key.</li>
     </ol>
@@ -131,6 +132,18 @@
       <li><b>Listing (.txt):</b> the registers, BASIC's pointers, the interface chips, the BASIC program as text, the screen and a hex dump of RAM.</li>
       <li><b>Character sets:</b> <code>POKE 59468,14</code> switches to lower case and <code>POKE 59468,12</code> back to graphics.</li>
     </ul>
+
+    <h3 id="cassette">The cassette unit</h3>
+    <p>A cassette unit is plugged into cassette port 1, and the kernal's own <code>LOAD</code> and <code>SAVE</code> work with it, at the PET's speed. Its keys are the unit's own: the computer cannot press them, it can only see that one is down and switch the motor.</p>
+    <ul class="features">
+      <li><b>Insert tape…:</b> a <code>.prg</code> file is written onto a tape the way the PET would have saved it, under the file's name; a <code>.tap</code> file (the pulse lengths measured from a real tape) is played as it is.</li>
+      <li><b>To load:</b> type <code>LOAD</code> and RETURN. The PET answers <code>PRESS PLAY ON TAPE #1</code>: press <b>Play</b>. It prints <code>SEARCHING</code>, <code>FOUND</code> and the name, <code>LOADING</code>, and <code>READY.</code> when the program is in. A short program takes about 16 seconds and each kilobyte about 18 more, since everything is on the tape twice.</li>
+      <li><b>To save:</b> type <code>SAVE "NAME"</code> and RETURN, and press <b>Record</b> when the PET asks for PLAY and RECORD. When the second block has been written the program is decoded from the recording and downloaded as <code>name.prg</code>, and the unit stops.</li>
+      <li><b>Stop</b> and <b>Rewind:</b> a tape that has been played is at its end; rewind it to load again.</li>
+      <li><b>The line beside the keys</b> says how much tape is left, which key is down and whether the motor is running.</li>
+    </ul>
+    <p>The four wires can be watched and faulted on the chips: SENSE is PA4 of PIA 1 (low while a key is down), the motor is its CB2 (low runs it), READ is its CA1 and WRITE is PB3 of the VIA. Hold CA1 at a level and <code>LOAD</code> searches for ever; cut CB2 and the tape never moves.</p>
+    <p><b>What is on the tape.</b> Everything is made of three lengths of pulse: short (about 350 µs), medium (about 500 µs) and long (about 670 µs). A bit is a pair: short then medium is 0, medium then short is 1. A byte is a marker (long, medium), eight bits, least significant first, and a parity bit. Each block is written twice, each copy led by nine countdown bytes (<code>89h</code> down to <code>81h</code>, then <code>09h</code> down to <code>01h</code>) and closed by a check byte; long, short and 79 short pulses separate the copies. A program is two blocks: a 192-byte header (the start address, the end address and a 16-letter name) after about ten seconds of short pulses, then the program after two seconds more. The lengths and the layout were measured from what the BASIC 2 kernal writes.</p>
 
     <h3 id="toolbar">Running and stepping</h3>
     <figure class="fig">
@@ -205,7 +218,7 @@
       <tr><td>Port and control pins</td><td>Any</td><td>Both the chip and its line see the level. PIA 1's PA0–PA3 pick the keyboard row and its PB0–PB7 read the columns, so the wrong keys appear or none; its CB1 takes VIDEO ON, so the 60 Hz interrupt stops (and the cursor with it). The VIA's CA2 picks the character set and its CB2 makes the sound</td></tr>
       <tr><td>IRQA, IRQB, IRQ</td><td>Disconnected</td><td>That chip's interrupts no longer reach the 6502</td></tr>
     </table></div>
-    <p>The cassettes, the IEEE-488 port and the user port have nothing attached in the emulator, so faults on their pins show on the pins but change nothing else.</p>
+    <p>Cassette 1 has a cassette unit on it (see <a href="#cassette">The cassette unit</a>), so faults on its four pins act on loading and saving. Cassette 2, the IEEE-488 port and the user port have nothing attached in the emulator, so faults on their pins show on the pins but change nothing else.</p>
 
     <h3 id="hwpanel">PET hardware panel</h3>
     <figure class="fig">
@@ -317,7 +330,8 @@
 
     <h3 id="hw-limits">What is not emulated</h3>
     <ul class="features">
-      <li><b>Cassette and disk drives:</b> programs load and save as <code>.prg</code> files instead. Nothing is attached to the IEEE-488 bus.</li>
+      <li><b>Cassette:</b> the unit on port 1 loads and saves programs. Its pulses are ideal ones (no noise, no speed error), <code>VERIFY</code> and data files (<code>OPEN</code>, <code>PRINT#</code>) have not been tried, a recording that is not a complete program is not kept, and there is no unit on port 2.</li>
+      <li><b>Disk drives:</b> nothing is attached to the IEEE-488 bus.</li>
       <li><b>The video counters:</b> see above.</li>
       <li><b>The business keyboard</b> and the 80-column machines.</li>
     </ul>

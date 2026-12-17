@@ -115,6 +115,7 @@
       <li><b>Cartridges:</b> a cartridge ROM goes in slot 1. Plain ROMs and four common mega-ROM mappers are supported: Konami, Konami SCC, ASCII 8K and ASCII 16K. <b>Automatic</b> picks the mapper; choose one yourself if a game does not start.</li>
       <li><b>Loading from tape:</b> insert a <code>.cas</code> tape file and type the command the emulator shows: <code>CLOAD</code> for a BASIC program, <code>BLOAD"CAS:",R</code> for machine code, <code>RUN"CAS:"</code> for an ASCII file. Loading is instant, and the tape moves on to the next file each time.</li>
       <li><b>Saving to tape:</b> <code>CSAVE</code>, <code>BSAVE</code> and <code>SAVE"CAS:"</code> record to a new tape, which <b>Save recording</b> downloads as a <code>.cas</code> file.</li>
+      <li><b>Real tape signal:</b> tick it and the BIOS's own tape routines run instead, with the bytes travelling as 1,200 baud tones. To load, give the load command and press <b>Play</b>. The tape moves only while the computer holds the cassette motor on, as with a recorder plugged into the remote socket, so it stops by itself after each file and the next load carries on from there; <b>Rewind</b> goes back to the start. The line beside the buttons shows whether the tape is moving and what is passing the head: silence, header tone or data. Saving needs no button: whatever the computer sends to the cassette output while its motor line is on is decoded into the recording. A file's first block follows 6.7 seconds of tone, and each kilobyte takes about nine seconds; choose <b>Full speed</b> to shorten the wait.</li>
       <li><b>Dumps:</b> save the RAM or the video RAM as a raw file.</li>
       <li><b>Listing (.txt):</b> the system variables, the BASIC program as text, the screen and hex dumps.</li>
     </ul>
@@ -293,7 +294,7 @@
     <p>Registers 2–6 say where the name table, the pattern table, the colour table and the two sprite tables are in video RAM. The MSX hardware panel and the memory bitmap show them.</p>
 
     <h3 id="hw-ppi">PPI and keyboard</h3>
-    <p>Port C of the PPI selects a keyboard row with its low four bits; port B then reads that row's eight keys, low for a pressed key. The other bits of port C drive the cassette motor (bit 4), the cassette output (bit 5), the CAPS lamp (bit 6) and the key click (bit 7).</p>
+    <p>Port C of the PPI selects a keyboard row with its low four bits; port B then reads that row's eight keys, low for a pressed key. The other bits of port C drive the cassette motor (bit 4, low for on), the cassette output (bit 5), the CAPS lamp (bit 6) and the key click (bit 7).</p>
     <div class="tablewrap"><table class="ref">
       <tr><th>Row</th><th>D0</th><th>D1</th><th>D2</th><th>D3</th><th>D4</th><th>D5</th><th>D6</th><th>D7</th></tr>
       <tr><td class="mono">0</td><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td></tr>
@@ -312,7 +313,8 @@
       <li><b>Tone:</b> three square-wave channels, A, B and C, each with its own period and volume.</li>
       <li><b>Noise and envelope:</b> one noise generator that can be mixed into any channel, and one envelope generator that can drive any channel's volume.</li>
       <li><b>Key click:</b> a one-bit output on PPI port C, mixed with the sound generator.</li>
-      <li><b>I/O port:</b> the chip's own port A reads the joysticks and the cassette input.</li>
+      <li><b>I/O port:</b> the chip's own port A reads the joysticks and the cassette input (IOA7).</li>
+      <li><b>Tape format:</b> 1,200 baud FSK. A 0 is one cycle of 1,200 Hz and a 1 two cycles of 2,400 Hz; a byte is a start bit (0), eight data bits, least significant first, and two stop bits (1). Each block follows a header of 2,400 Hz tone: 16,000 cycles before a file's first block, 4,000 before the others. The BIOS measures the header to set its timing, then times each cycle of the input.</li>
     </ul>
 
     <h3 id="hw-chips">Memory chips</h3>
@@ -330,7 +332,7 @@
 
     <h3 id="hw-limits">What is not emulated</h3>
     <ul class="features">
-      <li><b>Tape signals:</b> tape files are handled by trapping the BIOS tape routines, so loading and saving are instant and the cassette waveform is not modelled.</li>
+      <li><b>Tape:</b> with Real tape signal the tones are ideal square waves at exactly 1,200 baud: no noise and no speed error. Only the standard 1,200 baud is played and decoded: a tape saved at the 2,400 baud setting is not understood. The tape is not heard through the speaker.</li>
       <li><b>Joysticks, printer and disk drives</b></li>
       <li><b>The second cartridge slot</b></li>
     </ul>

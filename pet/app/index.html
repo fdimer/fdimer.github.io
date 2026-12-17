@@ -207,6 +207,8 @@ textarea { width: 100%; min-height: 210px; resize: vertical; font-size: 12.5px; 
 .bmp-read { margin-top: 8px; font-size: 12.5px; min-height: 18px; color: var(--muted); font-family: var(--font-mono); }
 .bmp-read b { color: var(--ink); }
 .dumprow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tapeinfo { font-size: 12px; color: var(--muted, #666); }
+.decktitle { font-size: 12.5px; align-self: center; }
 .msg { font-size: 12.5px; margin-top: 8px; font-family: var(--font-mono); min-height: 1.4em; }
 .msg.err { color: var(--warn); } .msg.ok { color: var(--ok); }
 .fieldgrid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; }
@@ -426,11 +428,20 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
           <button id="ptPrgOut" type="button">Save BASIC program (.prg)</button>
           <button id="ptListing" type="button">Listing (.txt)</button>
         </div>
+        <div class="row" id="ptDeck" aria-label="Cassette unit">
+          <b class="decktitle">Cassette #1</b>
+          <button id="ptTapeIn" type="button">Insert tape (.prg, .tap)…</button><input type="file" id="ptTapeFile" hidden>
+          <button id="ptTapePlay" type="button" aria-pressed="false">Play</button>
+          <button id="ptTapeRec" type="button" aria-pressed="false">Record</button>
+          <button id="ptTapeStop" type="button">Stop</button>
+          <button id="ptTapeRew" type="button">Rewind</button>
+          <span class="mono tapeinfo" id="ptTapeInfo">No tape</span>
+        </div>
         <div class="msg" id="ptMsg"></div>
         <div class="ptsockets" id="ptSockets" aria-label="ROM sockets"></div>
         <div class="ptromlist mono" id="ptRomList"></div>
         <div class="ptkb" id="ptKb" aria-label="Keyboard"></div>
-        <p class="hint">Click the picture and type. Letters, digits and symbols go to the PET key with that character, whatever your keyboard layout; hold Shift with a letter for its graphics character. Enter is RETURN, Backspace is DEL, Esc is STOP, Home is HOME (Shift+Home clears the screen), Insert is INST, Tab is RVS, the arrow keys move the cursor, ^ is the up-arrow key and _ the left-arrow key. The keyboard above is laid out like the PET's own; the graphics character each key gives with SHIFT is drawn on its front face from the character ROM, and SHIFT stays down for the next key. Load ROM folder asks for the folder that holds your ROM files and fits the ones the chosen BASIC needs; the files must keep their standard names: basic-2-c000, basic-2-d000, edit-2-n and kernal-2 for BASIC 2; basic-4-b000, basic-4-c000, basic-4-d000, edit-4-n and kernal-4 for BASIC 4; characters-2 for both. The row of sockets shows which file sits in each ROM socket on the board. Click a socket to fit a ROM of your own there instead, whatever it is called: a different editor, a patched kernal, or an option ROM in the spare sockets UD3 and UD4. Load program puts a .prg file straight into memory: wait for READY, load it, then type RUN. The ROMs are not included; your browser keeps them once loaded.</p>
+        <p class="hint">Click the picture and type. Letters, digits and symbols go to the PET key with that character, whatever your keyboard layout; hold Shift with a letter for its graphics character. Enter is RETURN, Backspace is DEL, Esc is STOP, Home is HOME (Shift+Home clears the screen), Insert is INST, Tab is RVS, the arrow keys move the cursor, ^ is the up-arrow key and _ the left-arrow key. The keyboard above is laid out like the PET's own; the graphics character each key gives with SHIFT is drawn on its front face from the character ROM, and SHIFT stays down for the next key. Load ROM folder asks for the folder that holds your ROM files and fits the ones the chosen BASIC needs; the files must keep their standard names: basic-2-c000, basic-2-d000, edit-2-n and kernal-2 for BASIC 2; basic-4-b000, basic-4-c000, basic-4-d000, edit-4-n and kernal-4 for BASIC 4; characters-2 for both. The row of sockets shows which file sits in each ROM socket on the board. Click a socket to fit a ROM of your own there instead, whatever it is called: a different editor, a patched kernal, or an option ROM in the spare sockets UD3 and UD4. Load program puts a .prg file straight into memory: wait for READY, load it, then type RUN. The cassette unit does it the PET's way: insert a .prg or a .tap file, type LOAD, and press Play when asked; type SAVE "NAME" and press Record, and the program comes back as a .prg. The tape runs at the PET's own speed (about 16 seconds for a short program, and 18 more for each kilobyte, as everything is written twice), less at Full speed. The ROMs are not included; your browser keeps them once loaded.</p>
       </section>
       <section class="panel" id="pMemChips">
         <h2>Memory and I/O chips <span class="aside" id="mcInfo">live pins · click a pin for its fault menu</span></h2>
@@ -1513,6 +1524,142 @@ MEM_PINOUTS.Z80 = [[1, 'A11'], [2, 'A12'], [3, 'A13'], [4, 'A14'], [5, 'A15'], [
 if (typeof module !== 'undefined') module.exports = { MemChip, BoardChip, BOARD_FAULTS, MEM_PINOUTS, MEM_ACTIVE_LOW, memBankFlag, memBankRead, memBankWrite, memSetFault, memClearFaults, memFaultList };
 </script>
 <script>
+// Commodore PET: a cassette unit (C2N datasette) on cassette port 1, as a signal.
+//
+// The four wires (PET interfaces list; schematic 320351):
+//   SENSE   to PIA 1 PA4: low while PLAY, REWIND or FAST FORWARD is held down on the unit
+//   MOTOR   from PIA 1 CB2, through a transistor: CB2 low runs the motor
+//   READ    to PIA 1 CA1: the kernal times its falling edges
+//   WRITE   from VIA PB3
+// The tape moves while a key is down and the motor has power, as on the real unit, where the keys are mechanical
+// and the computer only switches the motor.
+//
+// What is on the tape. Everything is made of three lengths of pulse, one full cycle each: short (about 352 us),
+// medium (512 us) and long (672 us). A data bit is a pair: short then medium is 0, medium then short is 1. A byte is
+// a marker (long, medium), eight bits least significant first, and a parity bit that makes the count of 1s odd.
+// A block is written twice. Each copy starts with nine countdown bytes (89h down to 81h in the first copy, 09h down
+// to 01h in the second), then the bytes, then a byte that is the exclusive-or of them all; long, short ends the first copy. Before
+// the first copy there is a leader of short pulses (6A00h of them before a header, 1A00h before data), between the
+// copies 79 short pulses. (This is what the BASIC 2 kernal was seen to write: the motor stops straight after the
+// second copy's check byte.)
+// A program is two blocks: a header of 192 bytes (01h, the start address, the end address plus one, a 16-letter
+// name, the rest spaces) and the program's bytes.
+//
+// Playing: a .prg file (two bytes of load address, then the bytes) is laid out as that train of pulses; a .tap file
+// (the pulse lengths as measured from a real tape) is played as it is. Recording: the edges of the WRITE line are
+// timed and turned back into bytes, and a program is handed over as a .prg when its second block ends.
+const PET_TAPE = { S: 352, M: 512, L: 672, LEAD1: 0x6A00, LEAD2: 0x1A00 };
+const PET_TAPE_MIX = {
+  tapeBuild() {
+    this.deck = { pulses: null, name: '', pos: 0, key: null, level: 1, next: 0, half: 0, moving: false, rec: null, recLast: -1, recPulses: [] };
+    this.onTape = () => {};
+    this.pia1.onCB2 = () => this.tapeMotor();
+    this.via.onPB = v => this.tapeWrite((v >> 3) & 1);
+    this.wrLevel = 1;
+  },
+  motorOn() { return this.pia1.cb2() === 0; },
+  // ---- what goes on a tape ----
+  static_petscii(s) { const o = []; for (const ch of String(s).toUpperCase()) { const c = ch.charCodeAt(0); if (c >= 32 && c < 96 && o.length < 16) o.push(c); } while (o.length < 16) o.push(32); return o; },
+  // one block (twice over) as pulse lengths
+  tapeBlock(out, bytes, lead) {
+    const { S, M, L } = PET_TAPE, byte = v => { out.push(L, M); let p = 1; for (let i = 0; i < 8; i++) { const b = (v >> i) & 1; p ^= b; if (b) out.push(M, S); else out.push(S, M); } if (p) out.push(M, S); else out.push(S, M); };
+    for (let i = 0; i < lead; i++) out.push(S);
+    for (const rep of [0x80, 0x00]) {
+      for (let c = 9; c >= 1; c--) byte(rep | c);
+      let x = 0; for (const v of bytes) { byte(v); x ^= v; } byte(x);
+      if (rep) { out.push(L, S); for (let i = 0; i < 79; i++) out.push(S); }      // long, short and 79 short pulses separate the copies
+    }
+  },
+  // a .prg as a tape: header block, then the program
+  prgPulses(prg, name) {
+    const start = prg[0] | prg[1] << 8, end = start + prg.length - 2, out = [];
+    const hdr = [1, start & 0xFF, start >> 8, end & 0xFF, end >> 8, ...this.static_petscii(name || 'PROGRAM')]; while (hdr.length < 192) hdr.push(32);
+    this.tapeBlock(out, hdr, PET_TAPE.LEAD1); this.tapeBlock(out, prg.subarray(2), PET_TAPE.LEAD2);
+    return Uint16Array.from(out);
+  },
+  // a .tap file (C64-TAPE-RAW): each byte is a pulse length in units of eight clock cycles; 0 is a long gap
+  // (in version 1 followed by three bytes giving its length in cycles)
+  tapPulses(b) {
+    if (b.length < 20 || String.fromCharCode(...b.subarray(0, 12)) !== 'C64-TAPE-RAW') return null;
+    const v1 = b[12] >= 1, out = [];
+    for (let i = 20; i < b.length; i++) { if (b[i]) out.push(b[i] * 8); else if (v1 && i + 3 < b.length) { out.push(Math.min(65535, b[i + 1] | b[i + 2] << 8 | b[i + 3] << 16)); i += 3; } else out.push(2048); }
+    return Uint16Array.from(out);
+  },
+  insertTape(pulses, name) { const D = this.deck; this.tapeKey(null); D.pulses = pulses; D.name = name || ''; D.pos = 0; D.half = 0; },
+  // ---- the keys on the unit: 'play', 'record' (RECORD and PLAY together) or null (STOP) ----
+  tapeKey(k) {
+    const D = this.deck; if (D.key === 'record' && k !== 'record') this.recFlush(true);
+    D.key = k; if (k === 'record') { D.recPulses = []; D.recLast = -1; }
+    this.pia1.inA = k ? this.pia1.inA & ~0x10 : this.pia1.inA | 0x10; this.scanKeys();      // the SENSE line
+    this.tapeMotor();
+  },
+  tapeRewind() { this.tapeKey(null); this.deck.pos = 0; this.deck.half = 0; },
+  tapeMotor() {
+    const D = this.deck, was = D.moving; D.moving = !!D.key && this.motorOn();
+    if (D.moving && !was) { D.next = this.t + 2000; D.recLast = -1; }         // the tape takes a moment to get going
+    if (!D.moving && was && D.key === 'record') { D.recPulses.push(65535); D.recLast = -1; this.recFlush(false); }      // the computer stops the motor after each block
+  },
+  // called every instruction: the READ line follows the pulses under the head
+  tapeRun() {
+    const D = this.deck; if (!D.moving || D.key !== 'play' || !D.pulses) return;
+    while (this.t >= D.next) {
+      if (D.pos >= D.pulses.length) { if (D.level === 0) { D.level = 1; this.pia1.setCA1(1); } D.moving = false; this.onTape('end'); return; }
+      const len = D.pulses[D.pos];
+      if (D.half === 0) { D.level = 0; this.pia1.setCA1(0); D.half = 1; D.next += len >> 1; }      // a falling edge starts each pulse
+      else { D.level = 1; this.pia1.setCA1(1); D.half = 0; D.next += len - (len >> 1); D.pos++; }
+    }
+  },
+  // ---- recording: the WRITE line ----
+  tapeWrite(l) {
+    if (l === this.wrLevel) return; this.wrLevel = l;
+    const D = this.deck; if (!D.moving || D.key !== 'record' || l !== 1) return;      // the kernal starts each pulse by lifting the line: time from one rising edge to the next
+    if (D.recLast >= 0) D.recPulses.push(Math.min(65535, this.t - D.recLast)); D.recLast = this.t;
+  },
+  // the pulses recorded so far, as blocks of bytes
+  recDecode(P) {
+    const cls = v => v < 432 ? 0 : v < 592 ? 1 : v < 1200 ? 2 : 3, blocks = []; let i = 0, cur = null, shorts = 0;
+    while (i + 1 < P.length) {
+      const a = cls(P[i]), b = cls(P[i + 1]);
+      if (a === 2 && b === 1) {                                                // a byte marker
+        let v = 0, par = 1, okb = i + 20 <= P.length;
+        for (let k = 0; okb && k < 9; k++) { const x = cls(P[i + 2 + 2 * k]), y = cls(P[i + 3 + 2 * k]), bit = x === 1 && y === 0 ? 1 : x === 0 && y === 1 ? 0 : -1; if (bit < 0) okb = false; else if (k < 8) { v |= bit << k; par ^= bit; } else if (bit !== par) okb = false; }
+        if (okb) { (cur || (cur = [])).push(v); i += 20; shorts = 0; continue; }
+        i++; continue;
+      }
+      if (a === 2 && b === 0) { if (cur) blocks.push(cur); cur = null; i += 2; shorts = 0; continue; }     // end of the first copy
+      if (a === 0) { if (++shorts >= 16 && cur) { blocks.push(cur); cur = null; } } else { shorts = 0; if (a === 3 && cur) { blocks.push(cur); cur = null; } }      // a leader, or the tape stopped: the second copy has ended
+      i++;
+    }
+    if (cur) blocks.push(cur);
+    // each copy: nine countdown bytes, the data, the check byte; keep the first good copy of each pair
+    const good = [];
+    for (const c of blocks) {
+      if (c.length < 11) continue; const first = c[0] === 0x89, second = c[0] === 0x09; if (!first && !second) continue;
+      let cd = true; for (let k = 0; k < 9; k++) if ((c[k] & 0x7F) !== 9 - k) cd = false; if (!cd) continue;
+      const data = c.slice(9, -1); let x = 0; for (const v of data) x ^= v; if (x !== c[c.length - 1]) continue;
+      if (second && good.length && good[good.length - 1].paired === false) { good[good.length - 1].paired = true; continue; }
+      good.push({ data, paired: !first });
+    }
+    return good.map(g => g.data);
+  },
+  // look for a complete program in what has been recorded (last: the key has been released, so nothing more will come)
+  recFlush(last) {
+    const D = this.deck, P = D.recPulses; if (P.length < 400) { if (last) D.recPulses = []; return; }
+    const blocks = this.recDecode(P);
+    for (let i = 0; i + 1 < blocks.length; i++) {
+      const h = blocks[i]; if (h.length !== 192 || (h[0] !== 1 && h[0] !== 3)) continue;
+      const start = h[1] | h[2] << 8, end = h[3] | h[4] << 8, d = blocks[i + 1]; if (d.length !== end - start) continue;
+      const prg = new Uint8Array(d.length + 2); prg[0] = start & 0xFF; prg[1] = start >> 8; prg.set(d, 2);
+      const name = String.fromCharCode(...h.slice(5, 21).map(c => c >= 32 && c < 96 ? c : 32)).trim();
+      D.recPulses = []; D.recLast = -1; this.onTape('save', prg, name, Uint16Array.from(P)); return;
+    }
+    if (last) { D.recPulses = []; D.recLast = -1; this.onTape('error', `The recording (${P.length.toLocaleString('en-AU')} pulses) does not hold a complete program.`); }
+  },
+  tapeInfo() { const D = this.deck; let left = 0; if (D.pulses) for (let i = D.pos; i < D.pulses.length; i += 97) left += D.pulses[i] * Math.min(97, D.pulses.length - i); return { key: D.key, moving: D.moving, motor: this.motorOn(), pos: D.pos, n: D.pulses ? D.pulses.length : 0, name: D.name, left: left / PET.CPU_HZ, recorded: D.recPulses.length }; }
+};
+if (typeof module !== 'undefined') module.exports = { PET_TAPE, PET_TAPE_MIX };
+</script>
+<script>
 // Commodore PET 2001-N / CBM 3000 series ("Dynamic PET", main board assembly 320351) for 6502 Bench.
 // A 6502 at 1 MHz with:
 //   RAM      0000h-7FFFh   8K, 16K or 32K of 4116 dynamic RAM
@@ -1614,6 +1761,7 @@ class PETMachine {
     this.acc = new Uint32Array(15);          // accesses: 0, 1 the RAM banks; 2 screen RAM; 3-9 the ROM sockets UD3-UD9; 10 the character generator; 12-14 PIA 1, PIA 2, VIA
     this.faulty = false;
     this.pia1.onPA = () => this.scanKeys();
+    this.tapeBuild();                                     // the cassette unit: see pettape.js
     this.reset();
   }
   setRam(kb) { this.ramSize = kb * 1024; }
@@ -1726,7 +1874,7 @@ class PETMachine {
     const rs = c => !c || !('RESET' in c.f) || c.lv.RESET === 0;
     if (rs(this.pia1C)) this.pia1.reset(); if (rs(this.pia2C)) this.pia2.reset(); if (rs(this.viaC)) this.via.reset();
     // inputs as they sit with nothing plugged in: cassette switches open, IEEE-488 lines released, diagnostic jumper out
-    this.pia1.inA = 0xFF; this.pia2.inA = 0xFF; this.pia2.inB = 0xFF; this.via.inA = 0xFF; this.via.inB = 0xFF;
+    this.pia1.inA = this.deck && this.deck.key ? 0xEF : 0xFF; this.pia2.inA = 0xFF; this.pia2.inB = 0xFF; this.via.inA = 0xFF; this.via.inB = 0xFF;
     this.t = 0; this.line = 0; this.nextLine = PET.LINE_T; this.frames = 0; this.irqs = 0;
     this.setVideoOn(1); this.scanKeys();
     this.cpu.reset();
@@ -1828,6 +1976,7 @@ class PETMachine {
   afterStep(cyc) {
     const n = cyc.length; this.t += n; if (!this.ioF || !('PHI2' in this.viaC.lv)) this.via.tick(n);      // the VIA's timers run on its clock
     if (this.cpu.lastEvent === 'IRQ') this.irqs++;
+    if (this.deck.moving) this.tapeRun();
     if (this.audioRate) { this.audioT += n * this.audioRate; while (this.audioT >= PET.CPU_HZ) { this.audioT -= PET.CPU_HZ; this.abuf[this.aw++ & 32767] = this.via.cb2() ? 0.3 : 0; } }
     while (this.t >= this.nextLine) {
       this.nextLine += PET.LINE_T; this.line++;
@@ -1894,7 +2043,7 @@ class PETMachine {
     return { ok: true, addr, end, basic: addr === 0x0401 };
   }
 }
-Object.assign(PETMachine.prototype, BOARD_FAULTS);
+Object.assign(PETMachine.prototype, BOARD_FAULTS, PET_TAPE_MIX);
 if (typeof module !== 'undefined') module.exports = { PETMachine, PET, PET_KEYS, PET_SOCKETS, PET_TOKENS };
 </script>
 <script>
@@ -3039,7 +3188,7 @@ function renderPtState() {
     <div class="blk"><div class="hd">Machine</div><div class="kv">Dynamic PET (board 320351) · <b>${pet.ramSize / 1024}K</b> RAM · ROMs fitted: <b>${PET_SOCKETS.filter(s => pet.fitted[s[0]]).map(s => s[0]).join(' ') || 'none'}</b>${pet.hasChargen ? ' UF10' : ''}</div></div>`;
   if (html !== ptSig) { ptSig = html; $('ptState').innerHTML = html; }
 }
-function renderPt() { drawPt(); renderPtState(); }
+function renderPt() { drawPt(); renderPtState(); if (typeof ptTapeShow === 'function') ptTapeShow(); }
 // ---- keyboard ----
 // The PET's graphic keyboard, laid out as on the machine: typewriter-style stagger and the number pad on the right.
 // Each key: [matrix name, legend, word printed above it (what SHIFT gives), width in quarter keys]; a number alone is
@@ -3247,6 +3396,42 @@ $('ptRestart').onclick = ptPowerOn;
 $('ptBasic').onchange = ptPowerOn;
 $('ptRam').onchange = ptPowerOn;
 // ---- programs ----
+// ---------- the cassette unit ----------
+let ptTapeSig = '', ptTapeName = '';
+function ptTapeShow() {
+  const I = pet.tapeInfo(), sig = [I.key, I.moving, I.motor, Math.round(I.left), I.n, Math.floor(I.recorded / 500), ptTapeName].join('|');
+  if (sig === ptTapeSig) return; ptTapeSig = sig;
+  const state = I.key === 'record' ? (I.moving ? `recording: ${I.recorded.toLocaleString('en-AU')} pulses` : 'RECORD and PLAY down, motor off') : I.key === 'play' ? (I.moving ? 'playing' : I.n && I.pos >= I.n ? 'PLAY down, end of tape' : 'PLAY down, motor off') : 'stopped';
+  $('ptTapeInfo').textContent = (I.n ? `${ptTapeName}: ${Math.round(I.left)} s left` : 'No tape (a blank one for recording)') + ' · ' + state;
+  $('ptTapePlay').setAttribute('aria-pressed', I.key === 'play'); $('ptTapePlay').classList.toggle('primary', I.key === 'play');
+  $('ptTapeRec').setAttribute('aria-pressed', I.key === 'record'); $('ptTapeRec').classList.toggle('primary', I.key === 'record');
+  $('ptTapePlay').disabled = !I.n; $('ptTapeRew').disabled = !I.n;
+}
+pet.onTape = (kind, arg, name) => {
+  const msg = $('ptMsg');
+  if (kind === 'save') { pet.tapeKey(null); const base = (name || '').replace(/[^A-Za-z0-9 _.$-]/g, '').trim().replace(/ +/g, '-').toLowerCase();
+    ptSaved(benchDownload(`${base || 'pet-program-' + benchStamp()}.prg`, arg, 'application/octet-stream'), f => `Recorded from the cassette port: ${(arg.length - 2).toLocaleString('en-AU')} bytes, load address ${(arg[0] | arg[1] << 8).toString(16).toUpperCase().padStart(4, '0')}h, saved as ${f}.`); }
+  else if (kind === 'end') { msg.className = 'msg'; msg.textContent = `End of the tape ${ptTapeName}. Press Stop, then Rewind to play it again.`; }
+  else if (kind === 'error') { msg.className = 'msg err'; msg.textContent = arg; }
+  ptTapeSig = ''; ptTapeShow();
+};
+$('ptTapeIn').onclick = () => $('ptTapeFile').click();
+$('ptTapeFile').onchange = () => {
+  const f = $('ptTapeFile').files[0]; $('ptTapeFile').value = ''; if (!f) return;
+  f.arrayBuffer().then(buf => {
+    const bytes = new Uint8Array(buf), msg = $('ptMsg'); let pulses = pet.tapPulses(bytes), what;
+    if (pulses) what = `a tape image of ${pulses.length.toLocaleString('en-AU')} pulses`;
+    else if (bytes.length >= 3 && bytes.length <= 65538) { const nm = f.name.replace(/\.[^.]*$/, ''); pulses = pet.prgPulses(bytes, nm); what = `${(bytes.length - 2).toLocaleString('en-AU')} bytes, written to tape as "${nm.toUpperCase().slice(0, 16)}"`; }
+    else { msg.className = 'msg err'; msg.textContent = `${f.name} is neither a .prg program nor a .tap tape image.`; return; }
+    pet.insertTape(pulses, f.name); ptTapeName = f.name; ptTapeSig = ''; ptTapeShow();
+    msg.className = 'msg ok'; msg.textContent = `${f.name} is in the cassette unit: ${what}. Type LOAD, press RETURN, and when the PET asks, press Play. It takes about ${Math.round(pet.tapeInfo().left)} s at real speed.`;
+    pscr.focus();
+  });
+};
+$('ptTapePlay').onclick = () => { pet.tapeKey('play'); ptTapeSig = ''; ptTapeShow(); pscr.focus(); };
+$('ptTapeRec').onclick = () => { pet.tapeKey('record'); ptTapeSig = ''; ptTapeShow(); $('ptMsg').className = 'msg'; $('ptMsg').textContent = 'RECORD and PLAY are down. Whatever the PET writes is recorded, and a complete program is downloaded as a .prg when its second block ends.'; pscr.focus(); };
+$('ptTapeStop').onclick = () => { pet.tapeKey(null); ptTapeSig = ''; ptTapeShow(); pscr.focus(); };
+$('ptTapeRew').onclick = () => { pet.tapeRewind(); ptTapeSig = ''; ptTapeShow(); $('ptMsg').className = 'msg'; $('ptMsg').textContent = 'Tape rewound.'; pscr.focus(); };
 $('ptPrgIn').onclick = () => $('ptPrgFile').click();
 $('ptPrgFile').onchange = () => {
   const f = $('ptPrgFile').files[0]; $('ptPrgFile').value = ''; if (!f) return;
@@ -3449,9 +3634,9 @@ const MC = {
   }
 };
 // what the interface chips' port and control pins are wired to (sheets 2 and 3 of the 320349 logic diagram)
-const PET_PIN_TIPS = { 'UC7.PA0': 'KEYA, to the 74LS145 keyboard row decoder', 'UC7.PA1': 'KEYB, to the keyboard decoder', 'UC7.PA2': 'KEYC, to the keyboard decoder', 'UC7.PA3': 'KEYD, to the keyboard decoder', 'UC7.PA4': 'Cassette 1 switch', 'UC7.PA5': 'Cassette 2 switch', 'UC7.PA6': 'EOI in (IEEE-488)', 'UC7.PA7': 'DIAG: the diagnostic sense jumper',
-  'UC7.CA1': 'Cassette 1 read', 'UC7.CA2': 'EOI out (IEEE-488)', 'UC7.CB1': 'VIDEO ON: its falling edge is the 60 Hz interrupt', 'UC7.CB2': 'Cassette 1 motor', 'UC6.CA1': 'ATN in (IEEE-488)', 'UC6.CA2': 'NDAC out (IEEE-488)', 'UC6.CB1': 'SRQ in (IEEE-488)', 'UC6.CB2': 'DAV out (IEEE-488)',
-  'UC5.PB0': 'NDAC in', 'UC5.PB1': 'NRFD out', 'UC5.PB2': 'ATN out', 'UC5.PB3': 'Cassette write', 'UC5.PB4': 'Cassette 2 motor', 'UC5.PB5': 'VIDEO ON', 'UC5.PB6': 'NRFD in', 'UC5.PB7': 'DAV in', 'UC5.CA1': 'User port CA1', 'UC5.CA2': 'GRAPHIC: the character set (high is the second set)', 'UC5.CB1': 'Cassette 2 read', 'UC5.CB2': 'User port CB2, and the sound', 'UC5.CS1': 'BA6 AND X8XX, from F1 (74LS08)' };
+const PET_PIN_TIPS = { 'UC7.PA0': 'KEYA, to the 74LS145 keyboard row decoder', 'UC7.PA1': 'KEYB, to the keyboard decoder', 'UC7.PA2': 'KEYC, to the keyboard decoder', 'UC7.PA3': 'KEYD, to the keyboard decoder', 'UC7.PA4': 'Cassette 1 switch (SENSE): low while a key is down on the cassette unit', 'UC7.PA5': 'Cassette 2 switch', 'UC7.PA6': 'EOI in (IEEE-488)', 'UC7.PA7': 'DIAG: the diagnostic sense jumper',
+  'UC7.CA1': 'Cassette 1 read: the pulses off the tape; the kernal times the falling edges', 'UC7.CA2': 'EOI out (IEEE-488)', 'UC7.CB1': 'VIDEO ON: its falling edge is the 60 Hz interrupt', 'UC7.CB2': 'Cassette 1 motor: low runs it', 'UC6.CA1': 'ATN in (IEEE-488)', 'UC6.CA2': 'NDAC out (IEEE-488)', 'UC6.CB1': 'SRQ in (IEEE-488)', 'UC6.CB2': 'DAV out (IEEE-488)',
+  'UC5.PB0': 'NDAC in', 'UC5.PB1': 'NRFD out', 'UC5.PB2': 'ATN out', 'UC5.PB3': 'Cassette write: the pulses to the tape', 'UC5.PB4': 'Cassette 2 motor', 'UC5.PB5': 'VIDEO ON', 'UC5.PB6': 'NRFD in', 'UC5.PB7': 'DAV in', 'UC5.CA1': 'User port CA1', 'UC5.CA2': 'GRAPHIC: the character set (high is the second set)', 'UC5.CB1': 'Cassette 2 read', 'UC5.CB2': 'User port CB2, and the sound', 'UC5.CS1': 'BA6 AND X8XX, from F1 (74LS08)' };
 for (let n = 0; n < 8; n++) { PET_PIN_TIPS['UC7.PB' + n] = 'KIN' + n + ': keyboard column ' + n + ' (pulled up; low for a key that is down)'; PET_PIN_TIPS['UC6.PA' + n] = 'IEEE-488 data in DI' + (n + 1); PET_PIN_TIPS['UC6.PB' + n] = 'IEEE-488 data out DO' + (n + 1); PET_PIN_TIPS['UC5.PA' + n] = 'User port PA' + n; }
 const MC_IO = [pet.pia1C, pet.pia2C, pet.viaC].map(c => pet.chips.indexOf(c));
 // ---------- the processor's pins take faults too ----------

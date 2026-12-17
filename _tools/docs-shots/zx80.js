@@ -30,7 +30,8 @@ await S.snap(p,out+'memchips.png',await S.clip(p,['#mcTiles','#mcFig','#mcInfo']
 await p.keyboard.press('Escape');await p.click('#pMemChips h2');
 await p.evaluate(()=>document.querySelector('#mcClearAll').click());await p.waitForTimeout(200);
 // processor and ULA: paused in the refresh half of a character fetch, with the fault menu of A3' open
-let found=false;for(let i=0;i<6000&&!found;i++){await p.keyboard.press('c');found=await p.evaluate(()=>/Opcode fetch · T3/.test(document.querySelector('#brCycle').textContent)&&document.querySelector('#zxChipUla [data-pin="D0"] .sv').textContent!=='Z')}
+// (searched inside the page, a whole frame if need be: the machine may have been paused in the blank lines above or below the picture)
+let found=false;for(let k=0;k<40&&!found;k++)found=await p.evaluate(()=>{const c=document.querySelector('#btnClock');for(let i=0;i<2000;i++){c.click();if(/Opcode fetch · T3/.test(document.querySelector('#brCycle').textContent)&&document.querySelector('#zxChipUla [data-pin="D0"] .sv').textContent!=='Z')return true}return false});
 if(!found)console.log('NO CHARACTER FETCH FOUND');
 // a harmless fault so the caption lists one: USA/UK disconnected floats high, which is the UK setting anyway
 await p.click('#zxChipUla g.pin[data-pin="USA/UK"]');await p.waitForTimeout(200);await p.click('.mcpop button:has-text("Disconnected")');await p.keyboard.press('Escape');
