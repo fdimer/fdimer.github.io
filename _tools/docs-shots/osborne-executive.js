@@ -13,7 +13,7 @@ await p.click('#btnStep');await p.click('#btnStep');
 await p.uncheck('#memFollow');await p.fill('#memFrom','EF00');await p.press('#memFrom','Enter');await p.waitForTimeout(300);
 if(!await S.cover(p,'#mmBands canvas',0,'Boot ROM: contents not shown in this picture'))console.log('COVER FAILED');
 // overview
-chk(await S.mark(p,[['#btnReset',1,'tl',0,-2],['#pChips',2],['#pSerial',3],['#pMemChips',4],['#pScreen',5],['panel:program',6],['panel:i/o',7],['panel:disassembly',8],['section.panel:has(#memView)',9],['#pMemMap',10],['#pRegs',11],['#pDebug',12],['#pTiming',13],['#pMach',14]]));
+chk(await S.mark(p,[['#btnReset',1,'tl',0,-2],['#pChips',2],['#pSerial',3],['#pIeee',4],['#pMemChips',5],['#pScreen',6],['panel:program',7],['panel:i/o',8],['panel:disassembly',9],['section.panel:has(#memView)',10],['#pMemMap',11],['#pRegs',12],['#pDebug',13],['#pTiming',14],['#pMach',15]]));
 await S.snap(p,out+'overview.png',{x:0,y:0,width:1440,height:await p.evaluate(()=>document.documentElement.scrollHeight)});
 // chips, with a pin menu open on the system PIA
 await p.click('#chipPia0 g.pin.input[data-pin="CB1"]');await p.waitForTimeout(200);
@@ -26,7 +26,7 @@ await p.click('#mcChip g.pin[data-pin="DOUT"]');await p.waitForTimeout(200);
 await p.check('.pinpop input[type=checkbox]');await p.waitForTimeout(150);await p.click('.pinpop button:has-text("Low")').catch(async()=>{console.log('no low button:',await p.evaluate(()=>document.querySelector('.pinpop')&&document.querySelector('.pinpop').innerText))});
 await p.waitForTimeout(200);
 await p.keyboard.press('Escape');await p.click('#mcChip g.pin[data-pin="A1"]');await p.waitForTimeout(200);await p.evaluate(()=>{const e=document.querySelector('.mcpop, .pinpop');e.style.left=(-e.offsetWidth-14)+'px';e.style.top='0px';});await p.waitForTimeout(100);
-chk(await S.mark(p,[['text:#mcTiles button|UD18',1,'l',-4,0],['text:#mcTiles button|U8',2,'l',-4,0],['text:#mcTiles button|U17',3,'l',-4,0],['text:#mcTiles button|P1',4,'l',-4,0],['text:#mcTiles button|UB17',5,'l',-4,0],['text:#mcTiles button|U10',6,'b',0,2],['#mcChip',7,'tr',-30,10],['.pinpop',8,'tr',6,0],['#mcFaults',9,'r',-50,0],['#mcClear',10,'l',-16,0]]));
+chk(await S.mark(p,[['text:#mcTiles button|UD18',1,'l',-4,0],['text:#mcTiles button|U8',2,'l',-4,0],['text:#mcTiles button|U17',3,'l',-4,0],['text:#mcTiles button|P1',4,'l',-4,0],['text:#mcTiles button|UB17',5,'l',-4,0],['text:#mcTiles button|UA9',6,'l',-4,0],['text:#mcTiles button|U10',7,'b',0,2],['#mcChip',8,'tr',-30,10],['.pinpop',9,'tr',6,0],['#mcFaults',10,'r',-50,0],['#mcClear',11,'l',-16,0]]));
 {const c=await S.clip(p,['#mcTiles','#mcFig','#mcInfo'],18);await S.snap(p,out+'memchips.png',c);}
 await p.keyboard.press('Escape');await p.click('#pMemChips h2');
 // the RAM board connector P1, with a fault and the pin menu open
@@ -43,6 +43,12 @@ await p.click('#mcChip g.pin[data-pin="TR00"]');await p.waitForTimeout(200);
 await p.evaluate(()=>{const e=document.querySelector('.pinpop'),f=e.parentElement.getBoundingClientRect(),t=document.querySelector('#mcChip g.pin[data-pin="EARLY"] .stub').getBoundingClientRect();e.style.top=(t.top-f.top-4)+'px'});await p.waitForTimeout(100);
 chk(await S.mark(p,[['#mcChip g.pin[data-pin="CS"] .nm',1,'l',-16,0],['#mcChip g.pin[data-pin="STEP"] .nm',2,'l',-16,0],['#mcChip g.pin[data-pin="DDEN"] .nm',3,'r',16,0],['.pinpop',4,'tr',6,0]]));
 await S.snap(p,out+'fdc.png',await S.clip(p,['#mcFig'],18));
+await p.keyboard.press('Escape');await p.click('#pMemChips h2');await p.click('#mcClear');
+// a chip of the display circuit: the reverse-video XOR with pin 10 held high
+await p.click('#mcTiles button:has-text("UF16")');await p.waitForTimeout(200);
+await p.click('#mcChip g.pin[data-pin="3B"]');await p.waitForTimeout(200);await p.check('.pinpop input[type=checkbox]');await p.waitForTimeout(150);await p.click('.pinpop button[data-a="1"]');await p.waitForTimeout(200);await p.keyboard.press('Escape');await p.waitForTimeout(150);
+chk(await S.mark(p,[['#mcChip g.pin[data-pin="3A"] .nm',1,'r',16,0],['#mcChip g.pin[data-pin="3B"] .nm',2,'r',16,0],['#mcChip g.pin[data-pin="3Y"] .nm',3,'r',16,0],['#mcChip g.pin[data-pin="1A"] .nm',4,'l',-16,0]]));
+await S.snap(p,out+'vidchip.png',await S.clip(p,['#mcFig'],18));
 await p.keyboard.press('Escape');await p.click('#pMemChips h2');await p.click('#mcClear');
 // debug pane listing the fault
 chk(await S.mark(p,[['#dbgList',1,'tl',-6,16]]));
@@ -69,13 +75,27 @@ await p.setInputFiles('#osbRomFile',rom);await p.waitForTimeout(6000);
 await p.setInputFiles('#osbDiskFile',disk);await p.waitForTimeout(500);
 await p.click('#osbScreen');await p.keyboard.press('Enter',{delay:200});
 for(let i=0;i<80;i++){await p.waitForTimeout(500);if(await p.evaluate(()=>osbBench.osb.textRows().some(r=>/^A>/.test(r))))break;if(i===79)console.log('CP/M did not start')}
-await p.check('#serPlug1');
+await p.check('#serPlug1');await p.selectOption('#ieeeDev','cen');      // this system disk prints to CEN as well: without a printer there the BIOS stops to ask
 await p.evaluate(()=>{osbBench.osb.key('Ctrl',true);osbBench.osb.key('P',true)});await p.waitForTimeout(150);await p.evaluate(()=>{osbBench.osb.key('P',false);osbBench.osb.key('Ctrl',false)});await p.waitForTimeout(300);
 await p.click('#osbScreen');await p.keyboard.type('dir',{delay:140});await p.keyboard.press('Enter',{delay:140});await p.waitForTimeout(5000);
 if(!/SYSTEM FILE/.test(await p.textContent('#serOut1')))console.log('NOTHING PRINTED');
 await p.click('#btnRun');await p.waitForTimeout(400);
 chk(await S.mark(p,[['#chipCtc',1,'tl',20,6],['#ctcInfo',2,'tl',-8,-6],['#serPlug1',3,'l',-14,0],['#serStat1',4,'l',-16,10],['#serOut1',5,'tr',-14,14],['#serIn1',6,'tl',-6,-8]]));
 {const c=await S.clip(p,['#pSerial']);c.height=await p.evaluate(()=>document.querySelector('#pSerial .serrow').getBoundingClientRect().bottom+scrollY+2)-c.y;await S.snap(p,out+'serial.png',c);}
+await b.close()}
+// the IEEE-488 / parallel port, after CP/M has printed a directory to a Centronics printer (no bitmap in this picture)
+{const {b,p}=await S.open('file://'+root+'/osborne-executive/app/index.html',{width:1440,height:1000});
+await p.setInputFiles('#osbRomFile',rom);await p.waitForTimeout(6000);
+await p.setInputFiles('#osbDiskFile',disk);await p.waitForTimeout(500);
+await p.click('#osbScreen');await p.keyboard.press('Enter',{delay:200});
+for(let i=0;i<80;i++){await p.waitForTimeout(500);if(await p.evaluate(()=>osbBench.osb.textRows().some(r=>/^A>/.test(r))))break;if(i===79)console.log('CP/M did not start')}
+await p.check('#serPlug1');await p.selectOption('#ieeeDev','cen');
+await p.evaluate(()=>{osbBench.osb.key('Ctrl',true);osbBench.osb.key('P',true)});await p.waitForTimeout(150);await p.evaluate(()=>{osbBench.osb.key('P',false);osbBench.osb.key('Ctrl',false)});await p.waitForTimeout(300);
+await p.click('#osbScreen');await p.keyboard.type('dir',{delay:140});await p.keyboard.press('Enter',{delay:140});await p.waitForTimeout(5000);
+if(!/SYSTEM FILE/.test(await p.textContent('#ieeeOut')))console.log('NOTHING PRINTED ON THE PARALLEL PORT');
+await p.click('#btnRun');await p.waitForTimeout(400);
+chk(await S.mark(p,[['#ieeeDev',1,'r',14,0],['#ieeeBusy',2,'l',-14,0],['#ieeeStat',3,'l',-16,8],['#ieeeOut',4,'tr',-14,14],['#ieeeLines',5,'tr',6,0]]));
+{const c=await S.clip(p,['#pIeee']);c.height=await p.evaluate(()=>document.querySelector('#pIeee .serrow').getBoundingClientRect().bottom+scrollY+2)-c.y;await S.snap(p,out+'ieee.png',c);}
 await b.close()}
 // toolbar at a narrower width
 {const {b,p}=await S.open('file://'+root+'/osborne-executive/app/index.html',{width:940,height:800});

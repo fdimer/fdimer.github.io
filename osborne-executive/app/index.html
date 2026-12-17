@@ -311,6 +311,11 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
 .serport h3 { margin: 0 0 6px; font-size: 14px; }
 .serstat { font-size: 12.5px; color: var(--muted); margin: 6px 0; min-height: 2.6em; line-height: 1.35; }
 .serstat b { color: var(--ink); font-weight: 600; }
+.ieeetab { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+.ieeetab th { text-align: left; font-weight: 600; padding: 3px 10px 3px 0; white-space: nowrap; }
+.ieeetab td { padding: 3px 10px 3px 0; border-top: 1px solid var(--line); }
+.ieeetab tr.on td:first-of-type { color: var(--accent); font-weight: 600; }
+#pIeee select { font: inherit; }
 .serstat .warn { color: var(--warn); }
 .serout { height: 190px; overflow: auto; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 12.5px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
 .serin { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
@@ -436,6 +441,24 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
         </div>
         <p class="hint">Wiring from the OCC2 schematic, sheet 12. UC25, a 74S161 dividing by 13, turns the 23.9616 MHz oscillator into 1.8432 MHz for counters 0 and 1 of the 8253; counter 2 runs from the 2MHZ line and its output, SPINDLE CLK, leaves for the disk drives. The gates are tied to +5 V, and the chip has no reset pin: it keeps its settings through a reset. OUT0 (COMM CLK A) is the modem port's clock and OUT1 (COMM CLK B) the printer port's; a count of 96 with the SIO dividing by 16 is 1,200 baud, which is what the ROM sets on both. The modem port's two clocks each pass a 4066 switch: with PB5 (TXC SEL) or PB4 (RXC SEL) of the system PIA high, that clock is the modem's own instead, and as nothing sends one here that half of the port stands still. A device plugged into a port holds its CTS and DCD lines active (and DSR on the modem port); what the port sends appears in the box, and what you type is sent to it at the port's speed. In CP/M, Ctrl-P copies the screen output to the printer port.</p>
       </section>
+      <section class="panel" id="pIeee">
+        <h2>IEEE-488 / parallel port <span class="aside">P3 · the second 6821, UD8 · ports 10h–13h</span></h2>
+        <div class="serrow">
+          <div class="serport">
+            <h3>Plugged in</h3>
+            <label class="inline">Device <select id="ieeeDev" aria-label="What is plugged into the IEEE-488 port"><option value="">Nothing</option><option value="cen">Centronics printer (CEN)</option><option value="ieee">IEEE-488 printer, address 4 (IEEE)</option></select></label>
+            <label class="inline" title="A Centronics printer holds BUSY high; an IEEE-488 printer stops taking data bytes"><input type="checkbox" id="ieeeBusy"> Printer busy (off line)</label>
+            <div class="serstat" id="ieeeStat"></div>
+            <pre class="serout mono" id="ieeeOut" tabindex="0" aria-label="What the printer on the IEEE-488 port has received"></pre>
+            <div class="serin"><button type="button" id="ieeeClr">Clear</button></div>
+          </div>
+          <div class="serport">
+            <h3>Lines on the connector <span class="aside">low is true</span></h3>
+            <table class="ieeetab mono" id="ieeeLines" aria-label="Levels on the IEEE-488 connector"></table>
+          </div>
+        </div>
+        <p class="hint">Wiring from the OCC2 schematic, sheet 14. The PIA works true-high and open-collector gates turn it over: PB0 low lets port A drive DIO1–8 (high to listen), PB2 low drives DAV and EOI from PB5 and PB3 (high to read them), PB1 low drives NRFD and NDAC from PB7 and PB6 (high to read them), PB4 is ATN, CA2 is IFC, CB2 is REN, and SRQ reaches CA1. CP/M's <b>CEN</b> device uses the port for a Centronics printer (DAV is the strobe, NDAC is BUSY) and its <b>IEEE</b> device talks to a listener at address 4. The gates themselves are not drawn as chips.</p>
+      </section>
       <section class="panel" id="pMemChips">
         <h2>Memory and I/O chips <span class="aside" id="mcInfo">live pins · click a pin for its fault menu</span></h2>
         <div class="mcwrap">
@@ -462,6 +485,7 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
           <button id="osbDumpRam" type="button" title="Both 64K banks of the RAM board as one file: bank 0 (PRI1 low) first, then bank 1">Dump RAM (.bin)</button>
           <button id="osbDumpVram" type="button" title="The video RAM: characters (C000h-CFFFh), then attributes (D000h-DFFFh), then the font RAM">Dump video RAM (.bin)</button>
           <label class="inline"><input type="checkbox" id="osbAlpha" checked> Alpha Lock</label>
+          <label class="inline" title="The audio transducer on PB3 of the system PIA, played while the machine runs at real speed"><input type="checkbox" id="osbSound" checked> Sound <span class="muted" id="osbSpk"></span></label>
           <span class="osbkeys" id="osbKeys"></span>
         </div>
         <div class="row osbbar osbdrives">
@@ -2369,6 +2393,334 @@ MEM_PINOUTS.Z80 = [[1, 'A11'], [2, 'A12'], [3, 'A13'], [4, 'A14'], [5, 'A15'], [
 if (typeof module !== 'undefined') module.exports = { MemChip, BoardChip, BOARD_FAULTS, MEM_PINOUTS, MEM_ACTIVE_LOW, memBankFlag, memBankRead, memBankWrite, memSetFault, memClearFaults, memFaultList };
 </script>
 <script>
+// Osborne Executive: the display's data path as chips (OCC2 schematic, sheets 10 and 11), with pin faults.
+//
+// Each character clock a byte from the video RAM is latched in UA9 (74LS374) and its attribute nibble in UA6 (a
+// 74LS374 used as two four-bit stages, one behind the other). UA9's Q0-Q6 are the font RAM's A4-A10; UC13 (74LS157)
+// puts the scan line on A0-A3 (or the processor's address while it loads the fonts). The font byte is loaded into
+// the shift register UA13 (74LS166) and leaves from QH, bit 7 first, as VIDEO. UA9's Q7, a character clock later in
+// UE19 (74LS175), is INV VID. Then, on sheet 11:
+//     U  = UNDERLINE and SCAN0 and SCAN3                 UE23 (74LS11), pins 9, 11, 10 -> 8     (scan line 9)
+//     A  = U or VIDEO                                    UC19 (74LS32), pins 12, 13 -> 11
+//     NB = not (BLINK and BLINK RATE)                    UE4  (74LS00), pins 10, 9 -> 8
+//     B  = INV VID or NB                                 UC19, pins 9, 10 -> 8
+//     C  = INV VID and NB                                UE21 (74LS08), pins 10, 9 -> 8
+//     D  = A and B                                       UE21, pins 1, 2 -> 3
+//     E  = D xor C                                       UF16 (74S86), pins 9, 10 -> 8
+//     F  = E and CBLANK*                                 UF15 (74LS08), pins 2, 1 -> 3
+// CBLANK* is HBLANK* and VBLANK* (UE21, pins 12, 13 -> 11) delayed by two character clocks in UE19. F goes through
+// one half of UE22 (74LS74) on the dot clock; its Q* is the video line, low for a lit dot, and its clear input is the
+// video enable latch (set by an output to port 1Ch, cleared by reset). The other half of UE22 takes HALF INTENSITY*
+// and its Q* is DIM. So a blinking character goes dark in the blink phase, and a blinking reverse-video character
+// shows un-reversed in it. (Reverse video does not depend on the alternate font attribute on this schematic.)
+// The real-time clock is UE13 (74LS393): its first half counts vertical blanking, its 1QD clocks the second half,
+// and 2QA is BLINK RATE. UF13 (74LS244) puts the eight bits on the data bus for port 18h.
+//
+// Pins are named as in the TTL data books; sections of a chip that these two sheets do not use are left out.
+const OSB_VID_PARTS = {
+  '74LS374': [[1, 'OE'], [2, 'Q0'], [3, 'D0'], [4, 'D1'], [5, 'Q1'], [6, 'Q2'], [7, 'D2'], [8, 'D3'], [9, 'Q3'], [10, 'GND', 'g'], [11, 'CLK'], [12, 'Q4'], [13, 'D4'], [14, 'D5'], [15, 'Q5'], [16, 'Q6'], [17, 'D6'], [18, 'D7'], [19, 'Q7'], [20, 'VCC', 'p']],
+  '74LS157': [[1, 'S'], [2, '1A'], [3, '1B'], [4, '1Y'], [5, '2A'], [6, '2B'], [7, '2Y'], [8, 'GND', 'g'], [9, '3Y'], [10, '3B'], [11, '3A'], [12, '4Y'], [13, '4B'], [14, '4A'], [15, 'G'], [16, 'VCC', 'p']],
+  '74LS166': [[1, 'SER'], [2, 'A'], [3, 'B'], [4, 'C'], [5, 'D'], [6, 'CLK INH'], [7, 'CLK'], [8, 'GND', 'g'], [9, 'CLR'], [10, 'E'], [11, 'F'], [12, 'G'], [13, 'QH'], [14, 'H'], [15, 'SH/LD'], [16, 'VCC', 'p']],
+  '74LS175': [[1, 'CLR'], [2, '1Q'], [3, '1Q*', 'c'], [4, '1D'], [5, '2D'], [6, '2Q*', 'c'], [7, '2Q'], [8, 'GND', 'g'], [9, 'CLK'], [10, '3Q', 'c'], [11, '3Q*', 'c'], [12, '3D', 'c'], [13, '4D'], [14, '4Q*', 'c'], [15, '4Q'], [16, 'VCC', 'p']],
+  '74LS74': [[1, '1CLR'], [2, '1D'], [3, '1CLK'], [4, '1PRE'], [5, '1Q', 'c'], [6, '1Q*'], [7, 'GND', 'g'], [8, '2Q*'], [9, '2Q', 'c'], [10, '2PRE'], [11, '2CLK'], [12, '2D'], [13, '2CLR'], [14, 'VCC', 'p']],
+  '74LS11': [[1, '1A', 'c'], [2, '1B', 'c'], [3, '2A', 'c'], [4, '2B', 'c'], [5, '2C', 'c'], [6, '2Y', 'c'], [7, 'GND', 'g'], [8, '3Y'], [9, '3A'], [10, '3B'], [11, '3C'], [12, '1Y', 'c'], [13, '1C', 'c'], [14, 'VCC', 'p']],
+  '74LS393': [[1, '1A'], [2, '1CLR'], [3, '1QA'], [4, '1QB'], [5, '1QC'], [6, '1QD'], [7, 'GND', 'g'], [8, '2QD'], [9, '2QC'], [10, '2QB'], [11, '2QA'], [12, '2CLR'], [13, '2A'], [14, 'VCC', 'p']],
+  '74LS244': [[1, '1G'], [2, '1A1'], [3, '2Y4'], [4, '1A2'], [5, '2Y3'], [6, '1A3'], [7, '2Y2'], [8, '1A4'], [9, '2Y1'], [10, 'GND', 'g'], [11, '2A1'], [12, '1Y4'], [13, '2A2'], [14, '1Y3'], [15, '2A3'], [16, '1Y2'], [17, '2A4'], [18, '1Y1'], [19, '2G'], [20, 'VCC', 'p']]
+};
+// a quad two-input gate package with only some of its four gates on these sheets
+const osbQuad = used => { const out = []; for (let g = 1; g <= 4; g++) { const k = used.includes(g) ? 'i' : 'c', p = [[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]][g - 1]; out.push([p[0], g + 'A', k], [p[1], g + 'B', k], [p[2], g + 'Y', k]); } out.push([7, 'GND', 'g'], [14, 'VCC', 'p']); return out.sort((a, b) => a[0] - b[0]); };
+// [id, part, pin list key, what it does, where]
+const OSB_VID_CHIPS = [
+  ['UA9', '74LS374', null, 'character latch: the video RAM byte, held for one character', 'Q0-Q6 to the font RAMs\' A4-A10, Q7 to reverse video'],
+  ['UA6', '74LS374', null, 'attribute latch, two stages of four bits', 'half intensity, underline, blink, alternate font'],
+  ['UC13', '74LS157', null, 'font address multiplexer: the scan line, or the processor\'s ADR0-ADR3', 'the font RAMs\' A0-A3'],
+  ['UA13', '74LS166', null, 'video shift register: one font byte out, bit 7 first', 'VIDEO'],
+  ['UE19', '74LS175', null, 'reverse-video and blanking flip-flops', 'INV VID, CBLANK*'],
+  ['UE23', '74LS11', null, 'underline gate (one of three)', 'UNDERLINE and SCAN0 and SCAN3'],
+  ['UC19', '74LS32', [3, 4], 'OR gates (two of four)', 'underline or VIDEO; INV VID or not-blinking'],
+  ['UE4', '74LS00', [3], 'blink gate (one of four)', 'BLINK and BLINK RATE'],
+  ['UE21', '74LS08', [1, 3, 4], 'AND gates (three of four)', 'reverse video and blanking'],
+  ['UF16', '74S86', [3], 'reverse-video XOR (one of four)', 'turns the dots over'],
+  ['UF15', '74LS08', [1], 'blanking gate (one of four)', 'the dots and CBLANK*'],
+  ['UE22', '74LS74', null, 'output flip-flops, on the dot clock', 'the video line and DIM'],
+  ['UE13', '74LS393', null, 'real-time clock: counts vertical blanking', 'port 18h and BLINK RATE'],
+  ['UF13', '74LS244', null, 'real-time clock buffer onto the data bus', 'port 18h']
+];
+for (const [, part, used] of OSB_VID_CHIPS) if (used && !OSB_VID_PARTS[part + ':' + used]) OSB_VID_PARTS[part + ':' + used] = osbQuad(used);
+const OSB_VID_AL = new Set(['OE', 'G', 'CLR', '1CLR', '2CLR', '1PRE', '2PRE', '1G', '2G', '1Q*', '2Q*', '3Q*', '4Q*']);
+// UA6's two stages, by pin name: [stage 1 D, stage 1 Q, stage 2 D, stage 2 Q, attribute RAM bit]
+const OSB_UA6 = [['D3', 'Q3', 'D0', 'Q0', 7], ['D4', 'Q4', 'D7', 'Q7', 6], ['D2', 'Q2', 'D1', 'Q1', 5], ['D6', 'Q6', 'D5', 'Q5', 4]];      // half intensity*, underline, blink, alternate font
+const OSB_SR_IN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];      // UA13's parallel inputs: font data D0-D7
+// UE13's outputs, low bit first, and the UF13 input and output each one meets
+const OSB_RTC = [['1QA', '1A1', '1Y1'], ['1QB', '1A2', '1Y2'], ['1QC', '1A3', '1Y3'], ['1QD', '1A4', '1Y4'], ['2QA', '2A1', '2Y1'], ['2QB', '2A2', '2Y2'], ['2QC', '2A3', '2Y3'], ['2QD', '2A4', '2Y4']];
+
+const OSB_VIDEO = {
+  vidBuild(pinouts) {
+    this.vc = {};
+    for (const [id, part, used, what, range] of OSB_VID_CHIPS) {
+      const key = used ? part + ':' + used : part;
+      pinouts[key] = OSB_VID_PARTS[key].map(([n, nm, k]) => [n, nm, k || 'i']);
+      const c = new BoardChip(id, key, what, range, { label: id, vid: true, ttl: part }); this.vc[id] = c; this.chips.push(c);
+    }
+    this.vidChips = Object.values(this.vc); this.vf = false;
+  },
+  // the lines between these chips, and to the RAMs and the data bus
+  vidNets(N) {
+    const L = (k, label, d, pins) => { N[k] = { label, d, pins }; };
+    for (let n = 0; n < 8; n++) L('VMD' + n, `video data line VMD${n} (character RAMs to the character latch)`, -1, [['UC3', 'D' + n], ['UC6', 'D' + n], ['UA9', 'D' + n]]);
+    OSB_UA6.forEach(([d1, q1, d2, q2, bit], i) => {
+      L('VMA' + bit, `video data line VMD${'FEDC'[i]} (attribute RAMs to the attribute latch)`, -1, [['UA3', 'D' + bit], ['UA4', 'D' + bit], ['UA6', d1]]);
+      L('UA6S' + i, 'UA6, first stage to second stage', 0, [['UA6', q1], ['UA6', d2]]);
+    });
+    for (let n = 0; n < 4; n++) L('FA' + n, `font RAM address line A${n}`, 0, [['UC13', (n + 1) + 'Y'], ['UB12', 'A' + n], ['UA11', 'A' + n]]);
+    for (let n = 0; n < 7; n++) L('FA' + (n + 4), `font RAM address line A${n + 4} (bit ${n} of the character)`, 0, [['UA9', 'Q' + n], ['UB12', 'A' + (n + 4)], ['UA11', 'A' + (n + 4)]]);
+    for (let n = 0; n < 8; n++) L('FD' + n, `font data line ${n}`, -1, [['UB12', 'D' + n], ['UA11', 'D' + n], ['UA13', OSB_SR_IN[n]]]);
+    L('VCH7', 'bit 7 of the character, to the reverse-video flip-flop', 0, [['UA9', 'Q7'], ['UE19', '2D']]);
+    L('INVVID', 'INV VID', 0, [['UE19', '2Q'], ['UC19', '3A'], ['UE21', '3B']]);
+    L('HALF', 'HALF INTENSITY*', 0, [['UA6', 'Q0'], ['UE22', '1D']]);
+    L('ULINE', 'UNDERLINE', 0, [['UA6', 'Q7'], ['UE23', '3A']]);
+    L('BLINK', 'BLINK', 0, [['UA6', 'Q1'], ['UE4', '3B']]);
+    L('SCAN0', 'SCAN0', -1, [['UC13', '1B'], ['UE23', '3C']]);
+    L('SCAN3', 'SCAN3', -1, [['UC13', '4B'], ['UE23', '3B']]);
+    L('VIDEO', 'VIDEO (the shift register\'s output)', 0, [['UA13', 'QH'], ['UC19', '4B']]);
+    L('VU', 'the underline gate\'s output', 0, [['UE23', '3Y'], ['UC19', '4A']]);
+    L('VA', 'VIDEO or underline', 0, [['UC19', '4Y'], ['UE21', '1A']]);
+    L('VNB', 'not blinking now', 0, [['UE4', '3Y'], ['UC19', '3B'], ['UE21', '3A']]);
+    L('VB', 'INV VID or not blinking', 0, [['UC19', '3Y'], ['UE21', '1B']]);
+    L('VC', 'INV VID and not blinking', 0, [['UE21', '3Y'], ['UF16', '3B']]);
+    L('VD', 'the dots before reverse video', 0, [['UE21', '1Y'], ['UF16', '3A']]);
+    L('VE', 'the dots after reverse video', 0, [['UF16', '3Y'], ['UF15', '1B']]);
+    L('VF', 'the dots after blanking', 0, [['UF15', '1Y'], ['UE22', '2D']]);
+    L('CB0', 'HBLANK* and VBLANK*', 0, [['UE21', '4Y'], ['UE19', '1D']]);
+    L('CB1', 'blanking, one character late', 0, [['UE19', '1Q'], ['UE19', '4D']]);
+    L('CBLANK', 'CBLANK*', 0, [['UE19', '4Q'], ['UF15', '1A']]);
+    L('CHARCLK', 'CHAR CLK*', -1, [['UA9', 'CLK'], ['UA6', 'CLK'], ['UE19', 'CLK']]);
+    L('DOTCLK', 'DOT CLK', -1, [['UA13', 'CLK'], ['UE22', '1CLK'], ['UE22', '2CLK']]);
+    L('VBLK', 'VBLANK*', -1, [['UE21', '4B'], ['UE13', '1A']]);
+    OSB_RTC.forEach(([q, a], i) => L('RTC' + i, i === 4 ? 'real-time clock bit 4 (BLINK RATE)' : i === 3 ? 'real-time clock bit 3 (it clocks the second half)' : `real-time clock bit ${i}`, 0, [['UE13', q], ['UF13', a], ...(i === 4 ? [['UE4', '3A']] : i === 3 ? [['UE13', '2A']] : [])]));
+    L('RTCSEL', 'RTC SEL* (port 18h)', -1, [['UF13', '1G'], ['UF13', '2G']]);
+    for (let n = 0; n < 8; n++) N['D' + n].pins.push(['UF13', OSB_RTC[n][2]]);
+  },
+  // faults changed
+  vidRefault() {
+    this.vf = this.vidChips.some(c => c.faulty);
+    this.vfRtc = this.vc.UE13.faulty || this.vc.UF13.faulty;
+    this.vTab = null;
+  },
+  // the level a pin sees: its fault's, or what the circuit gives it
+  vp(id, pin, nat) { const L = this.vc[id].lv; return pin in L ? L[pin] : nat; },
+  // ---- the real-time clock ----
+  // one vertical blanking: the first half counts unless its clock or clear is stuck; the second half counts when 1QD falls
+  rtcTick() {
+    if (!this.vfRtc) { this.rtc = (this.rtc + 1) & 0xFF; return; }
+    const L = this.vc.UE13.lv; let lo = this.rtc & 15, hi = this.rtc >> 4;
+    const d0 = this.rtcQ(3);
+    if (L['1CLR'] === 1) lo = 0; else if (!('1A' in L)) lo = (lo + 1) & 15;
+    this.rtc = hi << 4 | lo;
+    const d1 = this.rtcQ(3);
+    if (L['2CLR'] === 1) hi = 0; else if (!('2A' in L) && d0 === 1 && d1 === 0) hi = (hi + 1) & 15;      // (2A cut off or held: no clock for the second half)
+    this.rtc = hi << 4 | lo;
+  },
+  rtcQ(i) { return this.vp('UE13', OSB_RTC[i][0], this.vc.UE13.lv[i < 4 ? '1CLR' : '2CLR'] === 1 ? 0 : (this.rtc >> i) & 1); },
+  // what port 18h reads: each bit through UE13's output pin, UF13's input and output; the buffer off (G high) floats high
+  rtcRead() {
+    if (!this.vfRtc) return this.rtc;
+    let v = 0;
+    for (let i = 0; i < 8; i++) { const [, a, y] = OSB_RTC[i], g = this.vp('UF13', i < 4 ? '1G' : '2G', 0); v |= this.vp('UF13', y, g ? 1 : this.vp('UF13', a, this.rtcQ(i))) << i; }
+    return v;
+  },
+  blinkRate() { return this.vfRtc ? this.rtcQ(4) : (this.rtc >> 4) & 1; },
+  // ---- one character cell through the latches: o is its place in the video RAM, scan its scan line (0-9) ----
+  // returns the font byte at the shift register's inputs and the attribute signals; rec, if given, collects pin levels
+  vidCell(o, scan, rec) {
+    const ch = this.chips, hi = o >> 11, vp = (id, pin, nat) => { const v = this.vp(id, pin, nat); if (rec) rec[id + '.' + pin] = v; return v; };
+    const raw = ch[2 + hi].rd(o, true), att = ch[4 + hi].rd(o, true);
+    // UA9: a stuck clock leaves it holding one byte (taken here as the first cell's); OE high and its outputs float
+    const A9 = this.vc.UA9.lv, src9 = 'CLK' in A9 ? this.chips[2].rd(0, true) : raw, oe9 = vp('UA9', 'OE', 0); vp('UA9', 'CLK', 0);
+    let code = 0, q7 = 0;
+    for (let b = 0; b < 8; b++) { const d = vp('UA9', 'D' + b, (src9 >> b) & 1), q = vp('UA9', 'Q' + b, oe9 ? 1 : d); if (b < 7) code |= q << b; else q7 = q; }
+    // UA6
+    const A6 = this.vc.UA6.lv, src6 = 'CLK' in A6 ? this.chips[4].rd(0, true) : att, oe6 = vp('UA6', 'OE', 0), sig = []; vp('UA6', 'CLK', 0);
+    for (const [d1, q1, d2, q2, bit] of OSB_UA6) { const a = vp('UA6', d1, (src6 >> bit) & 1), b = vp('UA6', q1, oe6 ? 1 : a), c = vp('UA6', d2, b); sig.push(vp('UA6', q2, oe6 ? 1 : c)); }
+    const [halfN, uline, blink, alt] = sig;
+    // UC13: S high passes the scan line (B), low the processor's address (A: taken as 0 here); G high forces the outputs low
+    const s = vp('UC13', 'S', 1), g = vp('UC13', 'G', 0); let fa = 0;
+    for (let n = 0; n < 4; n++) { const a = vp('UC13', (n + 1) + 'A', 0), b = vp('UC13', (n + 1) + 'B', (scan >> n) & 1); fa |= vp('UC13', (n + 1) + 'Y', g ? 0 : s ? b : a) << n; }
+    // the font RAM the attribute picks (its own pin faults apply inside rd)
+    const fb = ch[alt ? 7 : 6].rd((code << 4) | fa, true);
+    let sr = 0; for (let b = 0; b < 8; b++) sr |= vp('UA13', OSB_SR_IN[b], (fb >> b) & 1) << b;
+    // UE19: reverse video, a character clock later (a stuck clock holds it; CLR low clears it)
+    const E19 = this.vc.UE19.lv, clr = vp('UE19', 'CLR', 1), d2 = vp('UE19', '2D', q7); vp('UE19', 'CLK', 0);
+    const inv = vp('UE19', '2Q', clr === 0 ? 0 : 'CLK' in E19 ? 0 : d2);
+    return { sr, halfN, uline, blink, alt, inv, code, fa };
+  },
+  // the shift register's output for dot x (0 the leftmost) of a font byte
+  vidShift(sr, x, rec) {
+    const vp = (id, pin, nat) => { const v = this.vp(id, pin, nat); if (rec) rec[id + '.' + pin] = v; return v; };
+    const L = this.vc.UA13.lv, clr = vp('UA13', 'CLR', 1), ld = vp('UA13', 'SH/LD', x === 0 ? 0 : 1), inh = vp('UA13', 'CLK INH', 0), ser = vp('UA13', 'SER', 0); vp('UA13', 'CLK', x & 1);
+    let q;
+    if (clr === 0) q = 0;
+    else if ('CLK' in L || inh === 1) q = 0;                          // no clock: it holds whatever it had (taken as 0)
+    else if ('SH/LD' in L) q = ld === 0 ? (sr >> 7) & 1 : ser;        // held low it loads on every dot, so H shows all the time; held high it never loads
+    else q = (sr >> (7 - x)) & 1;
+    return vp('UA13', 'QH', q);
+  },
+  // the gates of sheet 11 for one dot; vis is HBLANK* and VBLANK* (1 inside the picture)
+  vidGates(video, uline, scan, inv, blink, rate, vis, rec) {
+    const vp = (id, pin, nat) => { const v = this.vp(id, pin, nat); if (rec) rec[id + '.' + pin] = v; return v; };
+    const U = vp('UE23', '3Y', vp('UE23', '3A', uline) & vp('UE23', '3C', scan & 1) & vp('UE23', '3B', (scan >> 3) & 1));
+    const A = vp('UC19', '4Y', vp('UC19', '4A', U) | vp('UC19', '4B', video));
+    const NB = vp('UE4', '3Y', (vp('UE4', '3B', blink) & vp('UE4', '3A', rate)) ^ 1);
+    const B = vp('UC19', '3Y', vp('UC19', '3A', inv) | vp('UC19', '3B', NB));
+    const C = vp('UE21', '3Y', vp('UE21', '3B', inv) & vp('UE21', '3A', NB));
+    const D = vp('UE21', '1Y', vp('UE21', '1A', A) & vp('UE21', '1B', B));
+    const E = vp('UF16', '3Y', vp('UF16', '3A', D) ^ vp('UF16', '3B', C));
+    const E19 = this.vc.UE19.lv, clr = this.vp('UE19', 'CLR', 1), stuck = 'CLK' in E19;
+    const c0 = vp('UE21', '4Y', vp('UE21', '4A', vis) & vp('UE21', '4B', vis));
+    const c1 = vp('UE19', '1Q', clr === 0 || stuck ? 0 : vp('UE19', '1D', c0));
+    const cb = vp('UE19', '4Q', clr === 0 || stuck ? 0 : vp('UE19', '4D', c1));
+    return vp('UF15', '1Y', vp('UF15', '1B', E) & vp('UF15', '1A', cb));
+  },
+  // the output flip-flops: returns 0 dark, 1 dim, 2 bright
+  vidOut(F, halfN, rec) {
+    const vp = (id, pin, nat) => { const v = this.vp(id, pin, nat); if (rec) rec[id + '.' + pin] = v; return v; };
+    const L = this.vc.UE22.lv, ff = (n, d, clrNat) => { const D = vp('UE22', n + 'D', d), clr = vp('UE22', n + 'CLR', clrNat), pre = vp('UE22', n + 'PRE', 1); vp('UE22', n + 'CLK', 0);
+      return vp('UE22', n + 'Q*', clr === 0 && pre === 0 ? 1 : clr === 0 ? 1 : pre === 0 ? 0 : (n + 'CLK') in L ? 1 : D ^ 1); };
+    const videoN = ff(2, F, this.vidEna ? 1 : 0), dim = ff(1, halfN, 1);
+    return videoN === 0 ? (dim ? 1 : 2) : 0;
+  },
+  // ---- the picture with faults on these chips: the same result as renderFrame, the long way ----
+  renderFrameF(px) {
+    const rate = this.blinkRate();
+    // the gates as a table over (video, underline, reverse, blink) for each scan line, worked out once per frame
+    for (let y = 0; y < OSB.ROWS * OSB.CELL_H; y++) {
+      const row = (y / OSB.CELL_H) | 0, scan = y % OSB.CELL_H, base = row * OSB.ROW_STRIDE;
+      const tab = new Uint8Array(16); for (let k = 0; k < 16; k++) tab[k] = this.vidGates(k & 1, (k >> 1) & 1, scan, (k >> 2) & 1, (k >> 3) & 1, rate, 1);
+      for (let x = 0; x < OSB.COLS; x++) {
+        const c = this.vidCell(base + x, scan), k = c.uline << 1 | c.inv << 2 | c.blink << 3, po = y * 640 + x * 8;
+        const on = this.vidOut(1, c.halfN), off = this.vidOut(0, c.halfN);
+        for (let b = 0; b < 8; b++) px[po + b] = tab[k | this.vidShift(c.sr, b)] ? on : off;
+      }
+    }
+  },
+  // every modelled pin's level at one point of the picture (for the live pin display)
+  vidProbe(o, scan, x, vis) {
+    const rec = {}, c = this.vidCell(o, scan, rec), v = this.vidShift(c.sr, x, rec), rate = this.blinkRate();
+    this.vidOut(this.vidGates(v, c.uline, scan, c.inv, c.blink, rate, vis ? 1 : 0, rec), c.halfN, rec);
+    const L = this.vc.UE13.lv, U = this.vc.UF13;
+    rec['UE13.1A'] = this.vp('UE13', '1A', this.vblank ? 0 : 1); rec['UE13.1CLR'] = this.vp('UE13', '1CLR', 0); rec['UE13.2CLR'] = this.vp('UE13', '2CLR', 0);
+    OSB_RTC.forEach(([q, a], i) => { const lv = this.vfRtc ? this.rtcQ(i) : (this.rtc >> i) & 1; rec['UE13.' + q] = lv; rec['UF13.' + a] = this.vp('UF13', a, lv); });
+    rec['UE13.2A'] = this.vp('UE13', '2A', rec['UE13.1QD']);
+    return rec;
+  }
+};
+if (typeof module !== 'undefined') module.exports = { OSB_VIDEO, OSB_VID_CHIPS, OSB_VID_PARTS, OSB_VID_AL };
+</script>
+<script>
+// Osborne Executive: the IEEE-488 / parallel port P3 (OCC2 schematic, sheet 14), and two things to plug into it.
+//
+// The port is the second 6821 (UD8, ports 10h-13h) behind open-collector gates. The PIA works in true-high logic and
+// the gates turn it over, so on the connector every line is low when true, as IEEE-488 wants:
+//   DIO1-8   port A through 7438s (UE9, UE10) while PB0 is low: DIO = not PA. While PB0 is high the port listens
+//            instead: the receivers (UF9, UF10) put not-DIO on the port A pins. (The sheet labels the receivers
+//            74LS08 but draws them, like UF8, as NAND gates, and only that makes sense of the circuit and of the
+//            ROM, which complements what it reads; they are taken as NAND here.)
+//   DAV, EOI   PB5 and PB3. PB2 low: the 7438 (UE8) drives them, line = not PB. PB2 high: UF8 (74LS03) reads them,
+//            PB = not line.
+//   NRFD, NDAC PB7 and PB6, the same way round with PB1: low to drive them, high to read them.
+//   ATN      PB4 through a 7406 (UF7): always driven, line = not PB4.
+//   IFC, REN CA2 and CB2 through 7406s.
+//   SRQ      to CA1 through a NOR (UE6) with not-PB1: CA1 is high while SRQ is low and PB1 is high.
+// Every line has 3.3K to +5 V and 6.8K to ground, so a line nobody drives is high (false). CB1 is not on the
+// connector: it is the disk controller's interrupt.
+// The gates are not drawn as chips with pin faults; faults on the PIA's own pins do reach the port.
+//
+// The ROM also uses the port for a Centronics printer (the CEN device): data true-high on DIO1-8 (it writes the
+// byte complemented), DAV as the strobe (low for a moment), and NDAC as BUSY: it sends only while NDAC is low. With
+// nothing plugged in NDAC sits high, so the CEN device is never ready.
+const OSB_IEEE_LINES = ['DAV', 'NRFD', 'NDAC', 'EOI', 'ATN', 'SRQ', 'IFC', 'REN'];
+const OSB_IEEE = {
+  ieeeBuild() {
+    // dv: what the plugged-in device does to each line (1 = lets go, 0 = pulls low); bus: the levels on the connector
+    this.ieee = { dev: null, addr: 4, busy: false, dv: this.ieeeIdle(), bus: null, out: [], listen: false, taken: false, lastDav: 1, lastAtn: 1, lastIfc: 1, log: [] };
+    const p = this.pia1, up = () => this.ieeeUpdate();
+    p.onPA = up; p.onPB = up; p.onCA2 = up; p.onCB2 = up;
+    this.ieeeUpdate();
+  },
+  ieeeIdle() { return { dio: 0xFF, dav: 1, nrfd: 1, ndac: 1, eoi: 1, srq: 1 }; },
+  // what: null (nothing), 'cen' (a Centronics printer) or 'ieee' (an IEEE-488 printer that listens at address ieee.addr)
+  ieeePlug(what) { const I = this.ieee; I.dev = what || null; I.dv = this.ieeeIdle(); I.listen = false; I.taken = false; I.lastDav = 1; this.ieeeUpdate(); },
+  ieeeSetBusy(b) { this.ieee.busy = !!b; this.ieeeUpdate(); },
+  // the levels on the PIA's port pins as the gates see them: an output shows its register, an input floats high
+  ieeePins() {
+    const p = this.pia1, pin = (ddr, or, fm, fv, n) => (fm >> n) & 1 ? (fv >> n) & 1 : (ddr >> n) & 1 ? (or >> n) & 1 : 1;
+    let pa = 0, pb = 0; for (let n = 0; n < 8; n++) { pa |= pin(p.ddra, p.ora, p.fmA, p.fvA, n) << n; pb |= pin(p.ddrb, p.orb, p.fmB, p.fvB, n) << n; }
+    return { pa, pb, ca2: p.ca2(), cb2: p.cb2() };
+  },
+  ieeeBus() {
+    const { pa, pb, ca2, cb2 } = this.ieeePins(), d = this.ieee.dv, b = n => (pb >> n) & 1;
+    const src = !b(2), acc = !b(1), talk = !b(0);
+    return {
+      dio: (talk ? ~pa & 0xFF : 0xFF) & d.dio,
+      dav: (src ? b(5) ^ 1 : 1) & d.dav, eoi: (src ? b(3) ^ 1 : 1) & d.eoi,
+      nrfd: (acc ? b(7) ^ 1 : 1) & d.nrfd, ndac: (acc ? b(6) ^ 1 : 1) & d.ndac,
+      atn: b(4) ^ 1, ifc: ca2 ^ 1, ren: cb2 ^ 1, srq: d.srq,
+      src, acc, talk
+    };
+  },
+  ieeeUpdate() {
+    const I = this.ieee; if (!I) return;
+    if (I.busyNow) { I.again = true; return; }
+    I.busyNow = true;
+    for (let k = 0; k < 12; k++) {
+      I.again = false;
+      const B = I.bus = this.ieeeBus(), p = this.pia1;
+      // what comes back to the PIA: the receivers pull a port B pin low when their line is high and they are switched on
+      p.inA = B.talk ? 0xFF : ~B.dio & 0xFF;
+      p.inB = 0xFF & ~((!B.acc && B.nrfd ? 0x80 : 0) | (!B.acc && B.ndac ? 0x40 : 0) | (!B.src && B.dav ? 0x20 : 0) | (!B.src && B.eoi ? 0x08 : 0));
+      p.setCA1(!B.srq && !B.acc ? 1 : 0);
+      const before = JSON.stringify(I.dv);
+      if (I.dev === 'cen') this.ieeeCen(B); else if (I.dev === 'ieee') this.ieeeDevice(B);
+      if (!I.again && JSON.stringify(I.dv) === before) break;
+    }
+    I.busyNow = false;
+  },
+  ieeeGot(v, kind) { const I = this.ieee; if (kind === 'data') { I.out.push(v); if (I.out.length > 65536) I.out.splice(0, 32768); } I.log.push([kind, v]); if (I.log.length > 64) I.log.shift(); if (this.onParallel) this.onParallel(v, kind); },
+  // a Centronics printer on the cable the manual gives: DIO1-8 are its data lines, DAV its strobe, NDAC its BUSY
+  ieeeCen(B) {
+    const I = this.ieee; I.dv.ndac = I.busy ? 1 : 0;
+    if (I.lastDav === 1 && B.dav === 0 && !I.busy) this.ieeeGot(B.dio, 'data');
+    I.lastDav = B.dav;
+  },
+  // an IEEE-488 device that only listens (a printer): it answers every byte sent with ATN, and data bytes once it
+  // has been told to listen (its listen address is 20h + addr; 3Fh, unlisten, or IFC lets it go again)
+  ieeeDevice(B) {
+    const I = this.ieee, d = I.dv;
+    if (B.ifc === 0) I.listen = false;
+    const mine = B.atn === 0 || (I.listen && !I.busy);
+    if (!mine) { d.nrfd = 1; d.ndac = 1; I.taken = false; I.lastDav = B.dav; return; }
+    if (B.dav === 0 && !I.taken) {
+      const v = ~B.dio & 0xFF; I.taken = true;
+      if (B.atn === 0) { const c = v & 0x7F; if (c === 0x20 + I.addr) I.listen = true; else if (c === 0x3F) I.listen = false; this.ieeeGot(c, 'command'); }
+      else { this.ieeeGot(v, 'data'); if (B.eoi === 0) this.ieeeGot(v, 'end'); }
+    }
+    if (B.dav === 1) I.taken = false;
+    d.nrfd = I.taken ? 0 : 1;      // not ready for the next one while this one is on the lines
+    d.ndac = I.taken ? 1 : 0;      // lets NDAC go once it has the byte
+    I.lastDav = B.dav;
+  },
+  // the lines as text, for the page
+  ieeeInfo() {
+    const I = this.ieee, B = I.bus, who = (mine, theirs) => mine ? 'computer' : theirs ? 'device' : '';
+    const P = this.ieeePins(), b = n => (P.pb >> n) & 1, d = I.dv;
+    return { dev: I.dev, listen: I.listen, dio: B.dio, talk: B.talk, src: B.src, acc: B.acc,
+      lines: { DAV: [B.dav, who(B.src && b(5), !d.dav)], NRFD: [B.nrfd, who(B.acc && b(7), !d.nrfd)], NDAC: [B.ndac, who(B.acc && b(6), !d.ndac)], EOI: [B.eoi, who(B.src && b(3), !d.eoi)],
+        ATN: [B.atn, who(!B.atn, false)], SRQ: [B.srq, who(false, !d.srq)], IFC: [B.ifc, who(!B.ifc, false)], REN: [B.ren, who(!B.ren, false)] } };
+  }
+};
+if (typeof module !== 'undefined') module.exports = { OSB_IEEE, OSB_IEEE_LINES };
+</script>
+<script>
 // Osborne Executive (OCC2 main logic board) machine model for Z80 Bench.
 // Based on the OCC2 schematic (1K00035 rev 10), the Osborne Executive Technical Manual and MAME's osbexec driver.
 // Emulated: Z80A at 23.9616 MHz / 6, 128K banked DRAM, boot ROM, font RAM, scratch RAM (XRAM), video RAM with
@@ -2553,7 +2905,10 @@ class Osborne {
     this.fdc = new WD1793(OSB.CPU_HZ, { clock: 1, maxCyl: 42 });
     this.drives = [{ disk: null, cyl: 0 }, { disk: null, cyl: 0 }];      // drive 1 (A) and drive 2 (B)
     this.fdc.onIntrq = l => { if (this.conn.fdc && this.conn.pia1) this.pia1.setCB1(l ? 1 : 0); };
-    this.pia0.onPB = () => this.fdcLines();
+    // PB3 drives the audio transducer X2 through a 7406 inverter (UF7): the level is sampled into a ring buffer as
+    // emulated time passes, and the page plays it
+    this.speaker = 1; this.spkEdges = 0; this.abuf = new Float32Array(32768); this.aw = 0; this.audioRate = 0; this.audioT = 0; this.audioAcc = 0;
+    this.pia0.onPB = v => { this.fdcLines(); const s = (v >> 3) & 1; if (s !== this.speaker) { this.audioSync(); this.speaker = s; this.spkEdges++; this.spkT = this.now; } };
     this.bus = {
       read: a => this.read(a), write: (a, v) => this.write(a, v),
       input: p => this.input(p), output: (p, v) => this.output(p, v)
@@ -2580,6 +2935,8 @@ class Osborne {
     this.sioc = new BoardChip('UD4', 'SIO', 'Z80A SIO/2: modem (A) and printer (B) ports', 'ports 0Ch-0Fh', { label: 'UD4' });
     this.fdcc = new BoardChip('UB17', 'FD1793', 'floppy disk controller', 'ports 08h-0Bh', { label: 'UB17' });
     this.chips.push(this.piac[0], this.piac[1], this.sioc, this.fdcc);
+    this.ieeeBuild();                                     // the IEEE-488 / parallel port: see osbieee.js
+    this.vidBuild(OSB_PINOUTS);                           // the display's data path: see osbvideo.js
     this.ctcc = new BoardChip('UD1', '8253', '8253 timer: the serial ports\' clocks', 'ports 04h-07h', { label: 'UD1' }); this.chips.push(this.ctcc);
     this.chipById = {}; for (const c of this.chips) this.chipById[c.id] = c;
     this.acc = new Uint32Array(11);          // accesses: 0-7 the byte-wide chips in the order above, 8 and 9 the two DRAM banks, 10 the disk controller
@@ -2686,6 +3043,7 @@ class Osborne {
     N.RAS1 = { label: 'RAM board RAS line of row 1 (U17-U24)', d: -1, pins: b1.map(c => [c, 'RAS']) };
     N.CAS = { label: 'RAM board CAS line', d: -1, pins: all.map(c => [c, 'CAS']) };
     N.WE = { label: 'RAM board write enable line', d: -1, pins: all.map(c => [c, 'WE']) };
+    this.vidNets(N);
     return (this.NETS = N);
   }
   // Faults changed: what the Z80's pins do. An address pin at a level changes the address for everything; a data pin
@@ -2698,6 +3056,7 @@ class Osborne {
     if (z.NMI === 0 && !this.nmiLow && this.cpu) this.cpu.nmiPending = true;
     this.nmiLow = z.NMI === 0;
     if (this.piac) this.ioFaults();
+    if (this.vc) this.vidRefault();
   }
   // ---- what the I/O chips' pin faults do ----
   // The PIAs (sheets 4 and 14): CS0 and CS1 are tied to +5 V, CS2* is the decoder's SYS SEL or 488 SEL, E is 68 ENABLE
@@ -2852,7 +3211,7 @@ class Osborne {
       case 3: return this.conn.sio ? this.sio.read(r) : 0xFF;    // A1 = B/A, A0 = C/D
       case 4: return this.conn.pia1 ? this.pia1.read(r) : 0xFF;
       case 5: return this.kbdRead(p >> 8);
-      case 6: return this.rtc;
+      case 6: return this.rtcRead();
       default: return 0xFF;
     }
   }
@@ -2912,7 +3271,7 @@ class Osborne {
     if (lo & 0x80) return v;
     switch ((lo >> 2) & 7) {
       case 5: return v & this.kbdRead(p >> 8);
-      case 6: return v & this.rtc;
+      case 6: return v & this.rtcRead();
     }
     return v;
   }
@@ -2969,7 +3328,7 @@ class Osborne {
     const vb = this.frameT >= OSB.VBL_LINE * OSB.LINE_T;
     if (vb !== this.vblank) {
       this.vblank = vb; this.pia0.setCB1(vb ? 1 : 0);
-      if (vb) this.rtc = (this.rtc + 1) & 0xFF;               // 74LS393 clocked by vertical blanking
+      if (vb) this.rtcTick();                                 // 74LS393 clocked by vertical blanking
     }
   }
   // ---- the serial clocks: t T-states of the processor's clock ----
@@ -3006,6 +3365,13 @@ class Osborne {
     return { baud, tx, rx, whyTx: ch ? w.whyTxB : w.whyTxA, whyRx: ch ? w.whyRxB : w.whyRxA, mult: c.mult(), txBits: c.txBits(), rxBits: c.rxBits(), parity: c.wr[4] & 1 ? (c.wr[4] & 2 ? 'even' : 'odd') : 'none', stop: c.stop(),
       txOn: !!(c.wr[5] & 8), rxOn: !!(c.wr[3] & 1), sync: c.syncMode(), rts: c.rtsPin() === 0, dtr: c.dtrPin() === 0 };
   }
+  audioSync() {
+    if (!this.audioRate) return;
+    let n = (this.now - this.audioT) * this.audioRate / OSB.CPU_HZ + this.audioAcc; this.audioT = this.now;
+    if (n < 0 || n > this.audioRate) { this.audioAcc = 0; return; }
+    const whole = Math.floor(n); this.audioAcc = n - whole;
+    const lv = this.speaker ? 0.5 : -0.5; for (let i = 0; i < whole; i++) this.abuf[this.aw++ & 32767] = lv;
+  }
   // plug a device into a port, or pull it out: while it is in, it holds CTS and DCD active (and the modem port's DSR)
   plug(ch, on) {
     this.plugged[ch] = !!on; const c = this.sio.ch[ch];
@@ -3032,9 +3398,13 @@ class Osborne {
     return out;
   }
   // pixel intensities 0 (off), 1 (half), 2 (full) for a 640 x 240 frame
+  // The dots follow the gates of schematic sheet 11 (see osbvideo.js): underline is scan line 9; in the blink phase a
+  // blinking character is dark, and a blinking reverse-video character shows un-reversed; otherwise bit 7 of the
+  // character turns the dots over. With a fault on one of the display's chips the picture is worked out pin by pin.
   renderFrame(px) {
-    if (!this.vidEna) { px.fill(0); return; }
-    const blinkOff = (this.rtc >> 4) & 1, ch = this.chips, vf = this.faulty && ch.slice(2, 8).some(c => c.faulty);
+    if (!this.vidEna && !this.vf) { px.fill(0); return; }
+    if (this.vf) return this.renderFrameF(px);
+    const rate = (this.rtc >> 4) & 1, ch = this.chips, vf = this.faulty && ch.slice(2, 8).some(c => c.faulty);
     for (let y = 0; y < OSB.ROWS * OSB.CELL_H; y++) {
       const row = (y / OSB.CELL_H) | 0, line = y % OSB.CELL_H, base = row * OSB.ROW_STRIDE;
       for (let x = 0; x < OSB.COLS; x++) {
@@ -3043,15 +3413,15 @@ class Osborne {
         const fg = at & 0x80 ? 2 : 1;
         let bits = vf ? this.chips[at & 0x10 ? 7 : 6].rd((ch & 0x7F) * 16 + line, true) : this.font[(at & 0x10 ? 0x800 : 0) + (ch & 0x7F) * 16 + line];
         if (at & 0x40 && line === 9) bits = 0xFF;            // underline
-        if (at & 0x20 && blinkOff) bits = 0;                  // blink
-        if (ch & 0x80 && !(at & 0x10)) bits ^= 0xFF;          // reverse video
+        if (at & 0x20 && rate) { if (!(ch & 0x80)) bits = 0; }   // blink phase: dark, or un-reversed
+        else if (ch & 0x80) bits ^= 0xFF;                     // reverse video
         const po = y * 640 + x * 8;
         for (let b = 0; b < 8; b++) px[po + b] = bits & (0x80 >> b) ? fg : 0;
       }
     }
   }
 }
-Object.assign(Osborne.prototype, BOARD_FAULTS);
+Object.assign(Osborne.prototype, BOARD_FAULTS, OSB_VIDEO, OSB_IEEE);
 if (typeof module !== 'undefined') module.exports = { Osborne, OSB, OSB_KEYS, OsbChip, OsbP1, OSB_PINOUTS };
 </script>
 <script>
@@ -4352,7 +4722,7 @@ function renderMachine() {
     fdcText() + `<div class="blk"><div class="hd">Serial</div><div class="kv">8253 04h–07h: ${osb.ctc.c.map((c, i) => `counter ${i} ${c.describe()}`).join(' · ')}<br>${[0, 1].map(ch => { const s = osb.serialInfo(ch); return `${ch ? 'Printer port (B)' : 'Modem port (A)'}: ${s.sync ? 'not set up' : (s.baud ? fmtBaud(s.baud) + ' baud' : 'no clock') + `, ${s.txBits}${s.parity === 'none' ? 'N' : s.parity[0].toUpperCase()}${s.stop}`}`; }).join(' · ')}</div></div>`;
   if (html !== osbSig) { osbSig = html; $('osbState').innerHTML = html; }
 }
-function renderOsb() { drawScreen(); renderMachine(); renderChips(); renderDrives(); if (mcReady) renderMemChips(); }
+function renderOsb() { drawScreen(); renderMachine(); renderChips(); renderDrives(); if (mcReady) renderMemChips(); if (typeof renderSpk === 'function') renderSpk(); if (typeof renderIeee === 'function' && ieeeReady) renderIeee(); }
 // keyboard: physical key positions to the Executive matrix
 const OSB_CODE = { Enter: 'Return', NumpadEnter: 'Return', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl',
   Tab: 'Tab', Escape: 'Esc', Space: 'Space', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Backspace: 'Left',
@@ -4463,7 +4833,7 @@ const PIA_PINS = [
 const PIA_AL = new Set(['CS2', 'RESET', 'IRQB', 'IRQA']);
 const PIA_NM = { 'R/W': ['R/', 'W'] };
 const PIA0_TIPS = { PA7: 'PRI8: ROM bank enable', PA6: 'PRI7: video RAM bank enable', PA5: 'PRI6 (bank 6, not fitted)', PA4: 'PRI5 (not fitted)', PA3: 'PRI4 (not fitted)', PA2: 'PRI3 (not fitted)', PA1: 'PRI2 (not fitted)', PA0: 'PRI1: DRAM bank 1 select',
-  PB7: 'Modem /RI (input)', PB6: 'Modem /DSR (input)', PB5: 'TxC select', PB4: 'RxC select', PB3: 'Speaker', PB2: 'Disk select 2', PB1: 'Disk select 1', PB0: 'DDEN*: double density, to the disk controller',
+  PB7: 'Modem /RI (input)', PB6: 'Modem /DSR (input)', PB5: 'TxC select', PB4: 'RxC select', PB3: 'Audio transducer X2, through a 7406 inverter (UF7): high sounds it', PB2: 'Disk select 2', PB1: 'Disk select 1', PB0: 'DDEN*: double density, to the disk controller',
   CA1: 'DMA IRQ (pulled up)', CA2: 'Keyboard strobe', CB1: 'VBLANK from the video timing: the 60 Hz interrupt', CB2: '60/50 Hz select', E: '68 ENABLE: high during I/O cycles', 'R/W': 'IOW*/R: low for writes', CS2: 'Chip select from the 74LS138 (SYS SEL, ports 00h-03h)', CS0: 'Tied to +5 V', CS1: 'Tied to +5 V', IRQA: 'Open drain onto IRQ*, the Z80\'s INT', IRQB: 'Open drain onto IRQ*, the Z80\'s INT' };
 const PIA1_TIPS = { CA1: 'SRQ from the IEEE-488 port (nothing attached)', CB1: 'FDC IRQ: the disk controller\'s INTRQ', CA2: 'IFC to the IEEE-488 port', CB2: 'REN to the IEEE-488 port', E: '68 ENABLE: high during I/O cycles', 'R/W': 'IOW*/R: low for writes', CS2: 'Chip select from the 74LS138 (488 SEL, ports 10h-13h)', CS0: 'Tied to +5 V', CS1: 'Tied to +5 V', IRQA: 'Open drain onto IRQ*, the Z80\'s INT', IRQB: 'Open drain onto IRQ*, the Z80\'s INT' };
 for (let i = 0; i < 8; i++) PIA1_TIPS['PA' + i] = 'IEEE-488 data line DIO' + (i + 1);
@@ -4603,6 +4973,25 @@ osb.onSerial = (ch, v) => {
   serDirty[ch] = true;
 };
 const fmtBaud = b => b >= 100 ? (Math.abs(b - Math.round(b)) < 0.05 ? Math.round(b).toLocaleString('en-AU') : b.toFixed(1)) : b.toFixed(2);
+// ---------- IEEE-488 / parallel port ----------
+let ieeeBuf = '', ieeeCount = 0, ieeeDirty = true, ieeeSig = '', ieeeLinesSig = '';
+osb.onParallel = (v, kind) => { if (kind !== 'data') return; ieeeCount++; ieeeBuf += v === 13 ? '' : v === 10 ? '\n' : v >= 32 && v < 127 ? String.fromCharCode(v) : '·'; if (ieeeBuf.length > 20000) ieeeBuf = ieeeBuf.slice(-16000); ieeeDirty = true; };
+$('ieeeDev').addEventListener('change', e => { osb.ieeePlug(e.target.value || null); render(); });
+$('ieeeBusy').addEventListener('change', e => { osb.ieeeSetBusy(e.target.checked); render(); });
+$('ieeeClr').addEventListener('click', () => { ieeeBuf = ''; ieeeCount = 0; ieeeDirty = true; render(); });
+const IEEE_WHAT = { DAV: 'data valid (the Centronics strobe)', NRFD: 'not ready for data', NDAC: 'not data accepted (Centronics BUSY)', EOI: 'end or identify', ATN: 'attention', SRQ: 'service request', IFC: 'interface clear', REN: 'remote enable' };
+function renderIeee() {
+  const I = osb.ieeeInfo(), hx = v => v.toString(16).toUpperCase().padStart(2, '0');
+  let h = I.dev === 'cen' ? 'A Centronics printer: it takes a byte each time DAV goes low.' : I.dev === 'ieee' ? `An IEEE-488 printer at address 4: ${I.listen ? '<b>listening</b>' : 'not addressed'}.` : 'Nothing plugged in: every line the computer leaves alone is high, so CEN is never ready and IEEE gets no answer.';
+  h += ` · received ${ieeeCount.toLocaleString('en-AU')}`;
+  if (!osb.conn.pia1) h += '<br><span class="warn">The PIA is disconnected from the bus.</span>';
+  if (ieeeSig !== h) { $('ieeeStat').innerHTML = h; ieeeSig = h; }
+  let t = `<tr><th>DIO8–1</th><td>${I.dio.toString(2).padStart(8, '0')}</td><td>${I.talk ? 'computer drives: ' : 'computer listens: '}${hx(I.dio)}h on the wires, ${hx(~I.dio & 0xFF)}h as IEEE data</td></tr>`;
+  for (const k of OSB_IEEE_LINES) { const [lv, who] = I.lines[k]; t += `<tr class="${lv ? '' : 'on'}"><th title="${IEEE_WHAT[k]}">${k}</th><td>${lv ? 'high' : 'low'}</td><td>${lv ? '<span class="muted">' + IEEE_WHAT[k] + '</span>' : IEEE_WHAT[k] + ': true' + (who ? ', held low by the ' + who : '')}</td></tr>`; }
+  if (ieeeLinesSig !== t) { $('ieeeLines').innerHTML = t; ieeeLinesSig = t; }
+  if (ieeeDirty) { const o = $('ieeeOut'); o.textContent = ieeeBuf; o.scrollTop = o.scrollHeight; ieeeDirty = false; }
+  if ($('ieeeDev').value !== (I.dev || '')) $('ieeeDev').value = I.dev || '';
+}
 function renderSerial() {
   const t = osb.ctc, ck = i => i < 2 ? OSB.CK_HZ : OSB.CPU_HZ / 2;
   const info = [0, 1, 2].map(i => `<div>Counter ${i}: ${t.c[i].mode < 0 ? 'not programmed' : `mode ${t.c[i].mode}${t.c[i].bcd ? ', BCD' : ''}, ` + (t.c[i].n ? `count ${t.c[i].n.toLocaleString('en-AU')}` + (t.period(i) ? ` → ${fmtBaud(ck(i) / t.period(i))} Hz` : '') : 'no count loaded')}</div>`).join('');
@@ -4632,6 +5021,33 @@ for (const ch of [0, 1]) {
   $('serClr' + ch).addEventListener('click', () => { serBuf[ch] = ''; serCount[ch] = [0, 0]; serDirty[ch] = true; render(); });
 }
 
+// ---------- sound: the audio transducer on PB3 ----------
+// The machine fills a ring buffer with the speaker line's level as emulated time passes; a script processor plays it.
+// Only at real speed, and browsers only let it start from a click or a key press.
+let osbAudio = null, osbAr = 0, osbLast = 0, osbHp = 0;
+function osbAudioStart() {
+  if (!$('osbSound').checked) return;
+  if (osbAudio) { if (osbAudio.state === 'suspended') osbAudio.resume().catch(() => {}); return; }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    osbAudio = new AC(); const node = osbAudio.createScriptProcessor(1024, 0, 1);
+    node.onaudioprocess = e => {
+      const out = e.outputBuffer.getChannelData(0), live = running && runRate === 'real' && $('osbSound').checked, rate = osb.audioRate;
+      if (live) osb.audioSync();
+      if (osb.aw - osbAr > rate * 0.2 || osb.aw < osbAr) osbAr = Math.max(0, osb.aw - Math.round(rate * 0.06));
+      for (let i = 0; i < out.length; i++) {
+        if (live && osbAr < osb.aw) osbLast = osb.abuf[osbAr++ & 32767]; else if (!live) { osbLast = 0; osbAr = osb.aw; }
+        osbHp += (osbLast - osbHp) * 0.002; out[i] = Math.max(-1, Math.min(1, (osbLast - osbHp) * 0.5));
+      }
+    };
+    node.connect(osbAudio.destination); osb.audioT = osb.now; osb.audioRate = osbAudio.sampleRate; osbAr = osb.aw;
+  } catch (e) { osbAudio = null; }
+}
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, osbAudioStart, { passive: true });
+$('osbSound').onchange = () => { try { localStorage.setItem('osbbench.sound', $('osbSound').checked ? 'on' : 'off'); } catch (e) {} if ($('osbSound').checked) osbAudioStart(); else if (osbAudio) osbAudio.suspend().catch(() => {}); };
+try { if (localStorage.getItem('osbbench.sound') === 'off') $('osbSound').checked = false; } catch (e) {}
+let spkSeen = 0, spkSeenAt = -1e9;
+function renderSpk() { if (osb.spkEdges !== spkSeen) { spkSeen = osb.spkEdges; spkSeenAt = performance.now(); } const on = performance.now() - spkSeenAt < 300; if ($('osbSpk').dataset.on !== String(on)) { $('osbSpk').dataset.on = on; $('osbSpk').textContent = on ? '(sounding)' : ''; } }
 window.osbBench = { osb };      // for the test and screenshot scripts
 
 // ---------- the processor's pins take faults too ----------
@@ -4665,7 +5081,9 @@ const P1_AL = new Set(['ROMDEC', 'VRAMDEC', 'MREQ', 'RFSH', 'CAS', 'RD', 'CAE', 
 const FDC_AL = new Set(['WE', 'CS', 'RE', 'MR', 'TEST', 'WF/VFOE', 'TR00', 'INDEX', 'WPRT', 'DDEN', 'RAWRD']);
 const MC_P1 = osb.chips.indexOf(osb.p1);
 let mcSel = 0, mcEls = {}, mcPrevAcc = new Uint32Array(11), mcTileSig = '';
-const mcAccIndex = i => i === MC_FDC ? 10 : i < 8 ? i : 8 + (osb.chips[i].bank || 0);
+const mcAccIndex = i => osb.chips[i].vid ? 15 : i === MC_FDC ? 10 : i < 8 ? i : 8 + (osb.chips[i].bank || 0);
+const MC_VID = osb.chips.indexOf(osb.vidChips[0]), VID_SHORT = { UA9: 'char latch', UA6: 'attr latch', UC13: 'font address', UA13: 'shift register', UE19: 'reverse, blank', UE23: 'underline', UC19: 'OR gates', UE4: 'blink', UE21: 'AND gates', UF16: 'reverse XOR', UF15: 'blanking', UE22: 'output', UE13: 'clock counter', UF13: 'clock buffer' };
+let vidRec = null, vidRecAt = -1;
 // the display circuit's own address: the character cell under the beam
 function mcBeam() { const b = osb.beam(), row = Math.min(25, Math.floor(b.line / OSB.CELL_H)), col = Math.min(127, Math.floor(b.dot / 8)); return { va: row * OSB.ROW_STRIDE + col, scan: b.line % OSB.CELL_H, on: osb.vidEna && b.line < OSB.ROWS * OSB.CELL_H && col < OSB.COLS }; }
 // what the bus is doing this clock, and which memory device the address decoding selects
@@ -4742,16 +5160,25 @@ function mcNet(c, i, name, B, bm) {
 }
 function mcPinValue(c, i, name, B, bm, kind) {
   if (kind === 'p') return 'p'; if (kind === 'g') return 'g'; if (kind === 'c') return 'z';
+  if (c.vid) return name in c.f ? c.f[name] : vidPin(c, name, B);
   return name in c.f ? c.f[name] : mcNet(c, i, name, B, bm);
+}
+// the display's chips: every level worked out at the dot the beam is on (see osbvideo.js)
+function vidPin(c, name, B) {
+  if (vidRecAt !== osb.now || !vidRec) { const b = osb.beam(), row = Math.min(25, Math.floor(b.line / OSB.CELL_H)), col = Math.min(127, Math.floor(b.dot / 8)); vidRec = osb.vidProbe(row * OSB.ROW_STRIDE + col, b.line % OSB.CELL_H, b.dot & 7, b.line < OSB.ROWS * OSB.CELL_H && col < OSB.COLS); vidRecAt = osb.now; }
+  if (c.id === 'UF13') { const sel = ioSel(B.T, 6) && B.T.rd === 0, m = /^([12])Y([1-4])$/.exec(name);
+    if (/^[12]G$/.test(name)) return sel ? 0 : 1;
+    if (m) { const g = c.f[m[1] + 'G']; return (g === undefined ? !sel : g !== 0) ? 'z' : vidRec['UF13.' + m[1] + 'A' + m[2]]; } }
+  const v = vidRec[c.id + '.' + name]; return v === undefined ? 'z' : v;
 }
 // a DIP of any size, drawn the same way as the 40-pin chips
 function mcDraw() {
   const c = osb.chips[mcSel], list = OSB_PINOUTS[c.part], half = list.length / 2, s = $('mcChip');
-  const top = 26, pitch = half > 20 ? 20 : 24, bx = 128, bw = 124, bh = half * pitch + 12, AL = c.part === 'P1' ? P1_AL : c.part === 'FD1793' ? FDC_AL : MC_AL;
+  const top = 26, pitch = half > 20 ? 20 : 24, bx = 128, bw = 124, bh = half * pitch + 12, AL = c.vid ? OSB_VID_AL : c.part === 'P1' ? P1_AL : c.part === 'FD1793' ? FDC_AL : MC_AL;
   s.innerHTML = ''; s.setAttribute('viewBox', `0 0 380 ${bh + 34}`); mcEls = {};
   svg('rect', { class: 'body-rect', x: bx, y: top - 6, width: bw, height: bh, rx: 5 }, s);
   svg('path', { d: `M ${bx + bw / 2 - 12} ${top - 6} a 12 12 0 0 0 24 0`, fill: 'var(--bg)' }, s);
-  const t1 = svg('text', { class: 'chiptitle', x: bx + bw / 2, y: top + bh / 2 - 8, 'text-anchor': 'middle', 'font-size': 24 }, s); t1.textContent = c.part;
+  const t1 = svg('text', { class: 'chiptitle', x: bx + bw / 2, y: top + bh / 2 - 8, 'text-anchor': 'middle', 'font-size': c.vid ? 20 : 24 }, s); t1.textContent = c.ttl || c.part;
   const t2 = svg('text', { class: 'chipsub', x: bx + bw / 2, y: top + bh / 2 + 12, 'text-anchor': 'middle' }, s); t2.textContent = c.part === 'P1' ? 'RD1140' : c.id;
   list.forEach(([n, name, kind], k) => {
     const left = k < half, idx = left ? k : list.length - 1 - k, y = top + idx * pitch + 6, sx = left ? bx - 30 : bx + bw + 4;
@@ -4761,7 +5188,7 @@ function mcDraw() {
     const sv = svg('text', { class: 'sv', x: sx + 13, y: y + 0.5 }, g);
     const num = svg('text', { class: 'num', x: left ? bx + 7 : bx + bw - 7, y, 'text-anchor': left ? 'start' : 'end' }, g); num.textContent = n;
     const nm = svg('text', { class: 'nm', x: left ? sx - 8 : sx + 34, y, 'text-anchor': left ? 'end' : 'start' }, g);
-    if (AL.has(name)) { const ov = svg('tspan', { class: 'ov' }, nm); ov.textContent = name; } else nm.textContent = name;
+    if (AL.has(name)) { const ov = svg('tspan', { class: 'ov' }, nm); ov.textContent = name.replace(/\*$/, ''); } else nm.textContent = name;
     const title = svg('title', {}, g); title.textContent = kind === 'i' ? `${c.id} pin ${n}, ${name}: click for its fault menu` + (c.part === 'P1' ? ' (a fault here is on the RAM board\'s side)' : '') : `${c.id} pin ${n}, ${name}`;
     if (kind === 'i') {
       g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
@@ -4770,7 +5197,7 @@ function mcDraw() {
     }
     mcEls[n] = { g, sv, prev: null };
   });
-  $('mcCap').innerHTML = `<b>${esc(c.id)} · ${esc(c.part === 'P1' ? '72-way connector' : c.part)}</b><br>${esc(c.what)}<br>${esc(c.range)}`;
+  $('mcCap').innerHTML = `<b>${esc(c.id)} · ${esc(c.part === 'P1' ? '72-way connector' : c.ttl || c.part)}</b><br>${esc(c.what)}<br>${esc(c.range)}`;
 }
 // The fault menu of a pin. A pin on a shared line gets a tick box, "disconnected from the line (this pin only)":
 // without the tick the level buttons hold the whole line (every pin on it, on every chip); with it they set what
@@ -4811,11 +5238,11 @@ function mcMenu(name, ev, ci, host) {
   const b0 = el.querySelector('input, button'); if (b0) b0.focus();
 }
 function mcTiles() {
-  const tile = (c, i) => { const n = Object.keys(c.f).length; return `<button type="button" class="mctile${i === mcSel ? ' sel' : ''}${n ? ' fault' : ''}" data-i="${i}" title="${esc(c.id)}: ${esc(c.part)}, ${esc(c.what)}. ${esc(c.range)}."><i class="dot"></i><b>${esc(c.id)}</b><span>${esc(i === MC_P1 ? '72-way connector' : i === MC_FDC ? 'FD1793 · disks' : c.dram ? 'M3764 · D' + c.bit : c.part + ' · ' + (i === 0 ? 'ROM' : i === 1 ? 'scratch' : i < 4 ? 'chars' : i < 6 ? 'attrs' : 'font'))}</span>${n ? `<span class="nf">${n} fault${n === 1 ? '' : 's'}</span>` : ''}</button>`; };
+  const tile = (c, i) => { const n = Object.keys(c.f).length; return `<button type="button" class="mctile${i === mcSel ? ' sel' : ''}${n ? ' fault' : ''}" data-i="${i}" title="${esc(c.id)}: ${esc(c.ttl || c.part)}, ${esc(c.what)}. ${esc(c.range)}."><i class="dot"></i><b>${esc(c.id)}</b><span>${esc(c.vid ? c.ttl + ' · ' + VID_SHORT[c.id] : i === MC_P1 ? '72-way connector' : i === MC_FDC ? 'FD1793 · disks' : c.dram ? 'M3764 · D' + c.bit : c.part + ' · ' + (i === 0 ? 'ROM' : i === 1 ? 'scratch' : i < 4 ? 'chars' : i < 6 ? 'attrs' : 'font'))}</span>${n ? `<span class="nf">${n} fault${n === 1 ? '' : 's'}</span>` : ''}</button>`; };
   const ch = osb.chips, grp = (title, from, order) => `<div><h3>${title}</h3><div class="grp">${order.map(k => tile(ch[from + k], from + k)).join('')}</div></div>`;
   const sig = mcSel + '|' + ch.map(c => Object.keys(c.f).length).join('');
   if (sig === mcTileSig) return; mcTileSig = sig;
-  $('mcTiles').innerHTML = grp('Main logic board', 0, [0, 1, 2, 3, 4, 5, 6, 7]) + grp('RAM board · bank 0 (PRI1 low), and F000h–FFFFh always', 8, [0, 1, 2, 3, 4, 5, 6, 7]) + grp('RAM board · bank 1 (PRI1 high)', 16, [0, 1, 2, 3, 4, 5, 6, 7]) + grp('RAM board · connector P1', MC_P1, [0]) + grp('Disk controller', MC_FDC, [0]);
+  $('mcTiles').innerHTML = grp('Main logic board', 0, [0, 1, 2, 3, 4, 5, 6, 7]) + grp('RAM board · bank 0 (PRI1 low), and F000h–FFFFh always', 8, [0, 1, 2, 3, 4, 5, 6, 7]) + grp('RAM board · bank 1 (PRI1 high)', 16, [0, 1, 2, 3, 4, 5, 6, 7]) + grp('RAM board · connector P1', MC_P1, [0]) + grp('Disk controller', MC_FDC, [0]) + grp('Display circuit · from the video RAM to the video line (pins shown at the dot the beam is on)', MC_VID, osb.vidChips.map((c, k) => k));
 }
 $('mcTiles').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; mcSel = +b.dataset.i; closePinPop(); mcDraw(); render(); });
 $('mcClear').onclick = () => { osb.clearChip(osb.chips[mcSel].id); disDirty = true; render(); };
@@ -4842,7 +5269,7 @@ function renderMemChips() {
   $('mcInfo').textContent = total ? `${total} fault${total === 1 ? '' : 's'} set` : 'live pins · click a pin for its fault menu';
 }
 mcDraw();
-var mcReady = true;      // (var: renderOsb can run before this point)
+var mcReady = true, ieeeReady = true;      // (var: renderOsb can run before this point)
 
 // ---------- collapsible side panels ----------
 for (const sec of document.querySelectorAll('.side .panel')) {

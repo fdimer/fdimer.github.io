@@ -31,10 +31,13 @@
             <li><a href="#rom">The ROM, the display, the drives and the keyboard</a></li>
             <li><a href="#disks">Floppy disks</a></li>
             <li><a href="#serial">Serial ports</a></li>
+            <li><a href="#ieee">The IEEE-488 / parallel port</a></li>
             <li><a href="#toolbar">Running and stepping</a></li>
             <li><a href="#chips">Chips</a></li>
             <li><a href="#memchips">Memory and I/O chips, and fault simulation</a></li>
             <li><a href="#p1">The RAM board connector</a></li>
+            <li><a href="#fdcchip">The disk controller</a></li>
+            <li><a href="#vidchips">The display circuit</a></li>
             <li><a href="#machine">Machine panel</a></li>
             <li><a href="#bitmap">Memory bitmap</a></li>
             <li><a href="#tools">The debugging tools</a></li>
@@ -49,6 +52,7 @@
             <li><a href="#hw-kbd">Keyboard</a></li>
             <li><a href="#hw-fdc">Floppy disk controller</a></li>
             <li><a href="#hw-serial">Serial ports and the 8253</a></li>
+            <li><a href="#hw-ieee">The IEEE-488 / parallel port</a></li>
             <li><a href="#hw-int">Interrupts and timing</a></li>
             <li><a href="#hw-chips">Memory chips</a></li>
             <li><a href="#hw-ramboard">The RAM board</a></li>
@@ -72,14 +76,15 @@
 
     <h3 id="screen">The screen</h3>
     <figure class="fig">
-      <a href="img/overview.png"><img src="img/overview.png" width="720" alt="The whole emulator page with its fourteen areas numbered"></a>
+      <a href="img/overview.png"><img src="img/overview.png" width="720" alt="The whole emulator page with its fifteen areas numbered"></a>
       <figcaption>The whole page. Select the picture to see it full size. The boot ROM's contents are hidden in the pictures on this page.</figcaption>
     </figure>
     <ol class="keyed">
       <li><b>Toolbar:</b> reset, clock, step and run controls.</li>
       <li><b>Chips:</b> live pinouts of the Z80A, the two PIAs and the SIO.</li>
       <li><b>Serial ports:</b> the 8253 timer, and the modem and printer ports with what they send.</li>
-      <li><b>Memory and I/O chips:</b> every memory chip in the machine and the disk controller, with live pins and fault simulation.</li>
+      <li><b>IEEE-488 / parallel port:</b> a printer to plug in, what it has received, and the lines on the connector.</li>
+      <li><b>Memory and I/O chips:</b> every memory chip in the machine, the disk controller and the chips of the display circuit, with live pins and fault simulation.</li>
       <li><b>Screen:</b> the Executive's display, the ROM loader, the two disk drives and the keyboard.</li>
       <li><b>Program:</b> the assembler and hex loader.</li>
       <li><b>I/O ports:</b> the last value written to each port, and a log of port reads and writes.</li>
@@ -129,13 +134,28 @@
     <ol class="keyed">
       <li><b>UD1, the 8253 timer</b> (ports <code>04h</code>–<code>07h</code>), with live pins. Every pin apart from power and ground opens the fault menu, as on the other chips.</li>
       <li><b>Counters:</b> the mode and count of each of the 8253's three counters, and the frequency that comes out. The ROM loads 96 into counters 0 and 1: 1.8432 MHz ÷ 96 = 19,200 Hz, which the SIO divides by 16 to give 1,200 baud.</li>
-      <li><b>A device is plugged in:</b> tick it to plug something into the port. The device holds the port's CTS and DCD lines active (and DSR on the modem port). With nothing plugged into the printer port, CP/M does not print.</li>
+      <li><b>A device is plugged in:</b> tick it to plug something into the port. The device holds the port's CTS and DCD lines active (and DSR on the modem port).</li>
       <li><b>Settings:</b> the baud rate, character format and state of the port, read from the 8253 and the SIO, and how many characters have gone each way. If a clock is missing, it says why.</li>
       <li><b>Output:</b> what the port has sent. Control characters other than line ends show as dots.</li>
       <li><b>Send:</b> text for the device to send to the port, at the port's speed. Tick <b>then Return</b> to end it with a carriage return.</li>
     </ol>
-    <p>The two ports are the modem port (P1, SIO channel A) and the printer port (P2, channel B). Characters travel bit by bit at the baud rate the software has set: at 1,200 baud a character takes a 120th of a second, and a program that prints waits for each one, as on the real machine. To try it with CP/M Plus: boot the system disk, tick <b>A device is plugged in</b> on the printer port, press <kbd>Ctrl</kbd>+<kbd>P</kbd> on the Executive's keyboard and type <code>DIR</code>.</p>
+    <p>The two ports are the modem port (P1, SIO channel A) and the printer port (P2, channel B). Characters travel bit by bit at the baud rate the software has set: at 1,200 baud a character takes a 120th of a second, and a program that prints waits for each one, as on the real machine. To try it with CP/M Plus: boot the system disk, tick <b>A device is plugged in</b> on the printer port, press <kbd>Ctrl</kbd>+<kbd>P</kbd> on the Executive's keyboard and type <code>DIR</code>. A system disk may send its printing to more than one device (the one this was tried with sends it to both the serial printer and the Centronics printer, <code>CEN</code>). After a few seconds the BIOS then names the device that is not there and asks whether to unassign it: answer <kbd>Y</kbd> and printing carries on, or plug a printer into that port too.</p>
     <p>The modem port has a peculiarity: each of its two clocks comes through a switch that the system PIA controls (PB5 for transmit, PB4 for receive). With the line high, which is how a reset leaves it, the clock is one the modem itself would send, and nothing sends one here, so that half of the port stands still until the software pulls the line low. The ROM does so during its start-up.</p>
+
+    <h3 id="ieee">The IEEE-488 / parallel port</h3>
+    <figure class="fig wide">
+      <a href="img/ieee.png"><img src="img/ieee.png" width="900" alt="The IEEE-488 / parallel port panel after CP/M has printed a directory to a Centronics printer, with five markers"></a>
+      <figcaption>CP/M Plus printing a directory listing to a Centronics printer on the IEEE-488 port.</figcaption>
+    </figure>
+    <ol class="keyed">
+      <li><b>Device:</b> what is plugged into the port. <b>Centronics printer</b> is a parallel printer on the cable the Executive's manual describes, which CP/M calls <code>CEN</code>. <b>IEEE-488 printer</b> is a device that listens at bus address 4, which is the address the BIOS sends to through its <code>IEEE</code> device.</li>
+      <li><b>Printer busy:</b> takes the printer off line. A Centronics printer raises BUSY; an IEEE-488 printer stops taking data bytes.</li>
+      <li><b>State:</b> what the device is doing and how many bytes it has received.</li>
+      <li><b>Output:</b> what the printer has received.</li>
+      <li><b>Lines on the connector:</b> the level of each wire, read from the PIA through the board's gates. On this bus low means true. For a line that is low, it says whether the computer or the device is holding it.</li>
+    </ol>
+    <p>To print through it with CP/M Plus, choose a device, press <kbd>Ctrl</kbd>+<kbd>P</kbd> and type <code>DIR</code>; the system disk has to send its printing to that device (<code>CEN</code> or <code>IEEE</code>), which is set with the system's SETUP program. With nothing plugged in the port's lines all sit high, which a Centronics printer would read as BUSY: after about eight seconds the BIOS reports <code>BIOS error device CEN not ready, unassign this device (Y or N)?</code>, as the real machine does with no printer. Its <code>IEEE</code> device has no such limit and waits for an answer from the bus for as long as it takes.</p>
+    <p>The speaker needs no panel: tick <b>Sound</b> under the screen and the beep the ROM and CP/M make is played while the machine runs at real speed. The word beside the box lights while the speaker line is moving.</p>
 
     <h3 id="toolbar">Running and stepping</h3>
     <figure class="fig">
@@ -159,7 +179,7 @@
     <ol class="keyed">
       <li><b>UD22, Z80A CPU:</b> the same pinout as in Z80 Bench. Its ringed pins open the fault menu (see <a href="#memchips">fault simulation</a>); CLK pulses one clock on a click, and a right-click opens its menu.</li>
       <li><b>UD12, MC6821 system PIA</b> (ports <code>00h</code>–<code>03h</code>): port A drives the bank select lines, CB1 receives VBLANK, and the chip also handles the speaker and disk select.</li>
-      <li><b>UD8, MC6821 IEEE-488 PIA</b> (ports <code>10h</code>–<code>13h</code>): nothing is attached to it.</li>
+      <li><b>UD8, MC6821 IEEE-488 PIA</b> (ports <code>10h</code>–<code>13h</code>): the IEEE-488 / parallel port, see <a href="#ieee">above</a>. Its CB1 takes the disk controller's interrupt.</li>
       <li><b>UD4, Z80A SIO/2</b> (ports <code>0Ch</code>–<code>0Fh</code>): the modem (A) and printer (B) serial ports.</li>
       <li><b>Fault menu:</b> every pin of the PIAs and the SIO, apart from power and ground, opens the same fault menu as the processor and the memory chips (see <a href="#memchips">fault simulation</a>). Here it is open on CB1 of the system PIA, which has a line of its own (VBLANK).</li>
       <li><b>Connected to bus:</b> untick it to pull a chip off the CPU bus. Its reads return <code>FFh</code>, writes to it are ignored and its interrupt no longer reaches /INT.</li>
@@ -194,7 +214,7 @@
       <tr><td>SIO IEI</td><td>Low</td><td>The SIO never interrupts</td></tr>
       <tr><td>SIO CTS, DCD</td><td>Any</td><td>The channel sees that level from the modem or printer port</td></tr>
     </table></div>
-    <p>The SIO's four clock pins are fed by the 8253 (see <a href="#serial">Serial ports</a>): one cut off or held, and that half of that port stops. Its data and handshake outputs, and the IEEE-488 port, show a fault on the pins and change nothing else.</p>
+    <p>The SIO's four clock pins are fed by the 8253 (see <a href="#serial">Serial ports</a>): one cut off or held, and that half of that port stops. Its data and handshake outputs show a fault on the pins and change nothing else. A fault on a port pin of the IEEE-488 PIA reaches the connector through the board's gates: PB4 held high, for instance, holds ATN low.</p>
     <p>The 8253 (UD1) is in the Serial ports panel and takes the same faults:</p>
     <div class="tablewrap"><table class="ref">
       <tr><th>8253 pin</th><th>Fault</th><th>What it does</th></tr>
@@ -219,6 +239,7 @@
       <li><b>RAM board, bank 1:</b> U17–U24, laid out as on the board.</li>
       <li><b>RAM board connector P1:</b> the 72-way connector between the RAM board and the main logic board, which can be faulted in the same way. See <a href="#p1">below</a>.</li>
       <li><b>Disk controller UB17:</b> the FD1793. See <a href="#fdcchip">below</a>.</li>
+      <li><b>Display circuit:</b> the fourteen chips between the video RAM and the video line, and the real-time clock. See <a href="#vidchips">below</a>.</li>
       <li><b>Selected chip:</b> click a tile to see that chip. A tile's dot lights while its chip is being accessed, and a tile with a fault turns red and shows the count.</li>
       <li><b>Pinout:</b> the selected chip's pins, which follow the bus on every clock. The video and font RAMs also show the display circuit's own reads between CPU accesses.</li>
       <li><b>Fault menu:</b> click a pin. It names the line the pin is on and the other pins that share it. Hold the whole line <b>High</b> or <b>Low</b>, or tick <b>Disconnected from the line</b> for a fault on this pin alone. A pin on a line of its own has the plain choices <b>Disconnected</b>, <b>High</b> and <b>Low</b>.</li>
@@ -306,6 +327,36 @@
     </table></div>
     <p class="note">Rows of RAM that go without refresh lose their data after about two seconds of machine time and then read as <code>FFh</code>. A real chip holds its data for a different and irregular time; the figure is a stand-in.</p>
 
+    <h3 id="vidchips">The display circuit</h3>
+    <figure class="fig">
+      <img src="img/vidchip.png" width="348" alt="The reverse-video XOR gate UF16 drawn with 14 pins, pin 10 disconnected and held high">
+    </figure>
+    <p>The last group of tiles holds the chips that turn a byte of video RAM into dots (schematic sheets 10 and 11), and the real-time clock. Their pins show the levels at the dot the beam is on at this instant, so they change as you step. The <a href="#hw-video">hardware reference</a> follows a character through them.</p>
+    <ol class="keyed">
+      <li><b>An input:</b> here the dots, before reverse video.</li>
+      <li><b>A faulted input:</b> pin 10 of UF16 should carry INV VID (outside the blink phase). Cut from its line and held high, it turns every dot over: the whole screen is reversed.</li>
+      <li><b>The output</b></li>
+      <li><b>Unused gates:</b> the sections of a package that these two sheets do not use are drawn without levels and take no faults.</li>
+    </ol>
+    <p>With a fault on any of these chips the picture is worked out pin by pin, dot by dot, through the same gates. Some to try:</p>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Chip and pin</th><th>Fault</th><th>What you see</th></tr>
+      <tr><td>UA9 (character latch), a Q output</td><td>Low or high</td><td>Every character becomes the one with that bit changed: with Q0 low, A shows as @</td></tr>
+      <tr><td>UA9 D7 or Q7</td><td>High</td><td>Everything in reverse video</td></tr>
+      <tr><td>UA6 (attribute latch) outputs</td><td>Any</td><td>Pin 2 low: all dim. Pin 19 high: all underlined. Pin 5 high: everything blinks. Pin 15 high: the graphics character set everywhere</td></tr>
+      <tr><td>UC13 (font address) a Y output</td><td>Any</td><td>Scan lines of each character repeat or go missing: with 1Y low, odd lines repeat the even ones</td></tr>
+      <tr><td>A font data line</td><td>Held low</td><td>One column of dots missing from every character</td></tr>
+      <tr><td>UA13 (shift register) QH</td><td>Low or high</td><td>A dark screen, or a fully lit one (reverse-video characters the other way round)</td></tr>
+      <tr><td>UA13 SH/LD</td><td>Low</td><td>The register loads on every dot: each character is eight copies of its left-hand dot</td></tr>
+      <tr><td>UE23 pin 9</td><td>High</td><td>Every character underlined</td></tr>
+      <tr><td>UE4 pin 9 (BLINK RATE)</td><td>Low</td><td>Blinking characters stay on</td></tr>
+      <tr><td>UF15 pin 1 (CBLANK*)</td><td>Low</td><td>The screen is blanked all the time</td></tr>
+      <tr><td>UE22 pin 13 (clear)</td><td>Low</td><td>No video, as before the ROM switches the display on. High or disconnected: the display is on from power-up</td></tr>
+      <tr><td>UE22 pin 2</td><td>Low or high</td><td>Everything dim, or everything bright</td></tr>
+      <tr><td>UE13 (clock) pin 1 or pin 13</td><td>Cut off or held</td><td>The clock, or its top half, stops: port <code>18h</code> stands still and nothing blinks</td></tr>
+      <tr><td>UF13 (clock buffer) a Y output or G</td><td>Any</td><td>Port <code>18h</code> reads that bit wrong; with a G input high, four bits float high</td></tr>
+    </table></div>
+
     <h3 id="machine">Machine panel</h3>
     <figure class="fig">
       <img src="img/machine.png" width="308" alt="The Machine panel with its six blocks numbered">
@@ -383,7 +434,7 @@
       <tr><td class="mono">04h–07h</td><td>8253 timer UD1 (A0 and A1 select counter 0, 1, 2 or the control word)</td><td>Yes</td></tr>
       <tr><td class="mono">08h–0Bh</td><td>FD1793 floppy disk controller UB17: status and command, track, sector, data</td><td>Emulated</td></tr>
       <tr><td class="mono">0Ch–0Fh</td><td>Z80A SIO/2 UD4 (A0 selects data or control, A1 channel A or B)</td><td>Yes, asynchronous mode</td></tr>
-      <tr><td class="mono">10h–13h</td><td>IEEE-488 PIA UD8</td><td>Emulated, with nothing attached</td></tr>
+      <tr><td class="mono">10h–13h</td><td>IEEE-488 PIA UD8</td><td>Emulated, with a Centronics or an IEEE-488 printer to plug in</td></tr>
       <tr><td class="mono">14h–17h</td><td>Keyboard (read)</td><td>Emulated</td></tr>
       <tr><td class="mono">18h–1Bh</td><td>RTC counter (read)</td><td>Emulated</td></tr>
       <tr><td class="mono">1Ch–1Fh</td><td>Video enable (write)</td><td>Emulated</td></tr>
@@ -402,8 +453,21 @@
       <tr><td>Attribute D6</td><td>Underline</td></tr>
       <tr><td>Attribute D5</td><td>Blink</td></tr>
       <tr><td>Attribute D4</td><td>Second character set (the graphics characters)</td></tr>
-      <tr><td>Character D7</td><td>Reverse video, in the first character set</td></tr>
+      <tr><td>Character D7</td><td>Reverse video</td></tr>
     </table></div>
+    <p><b>The display circuit</b> (schematic sheets 10 and 11). Each character clock, the byte from the video RAM is caught in UA9 (74LS374) and its four attribute bits in UA6 (a 74LS374 used as two stages, one behind the other, so the attributes arrive a character later, in step with the dots). Seven bits of UA9 are the font RAMs' address lines A4–A10; UC13 (74LS157) puts the scan line on A0–A3, or the processor's address while it loads the fonts, and the alternate-font attribute picks which font RAM answers. The font byte is loaded into the shift register UA13 (74LS166) and leaves, bit 7 first, as VIDEO. The eighth bit of UA9 goes through a flip-flop of UE19 (74LS175) to become INV VID. Then the gates:</p>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Gate</th><th>What it makes</th></tr>
+      <tr><td>UE23 (74LS11), pins 9, 10, 11 → 8</td><td>UNDERLINE and SCAN0 and SCAN3: the underline, on scan line 9</td></tr>
+      <tr><td>UC19 (74LS32), pins 12, 13 → 11</td><td>The underline or VIDEO</td></tr>
+      <tr><td>UE4 (74LS00), pins 9, 10 → 8</td><td>Low while a blinking character is in its off phase (BLINK and BLINK RATE)</td></tr>
+      <tr><td>UC19, pins 9, 10 → 8, and UE21 (74LS08), pins 1, 2 → 3</td><td>The dots, switched off in the blink phase unless INV VID is high</td></tr>
+      <tr><td>UE21, pins 9, 10 → 8</td><td>INV VID, but not in the blink phase</td></tr>
+      <tr><td>UF16 (74S86), pins 9, 10 → 8</td><td>The dots turned over for reverse video</td></tr>
+      <tr><td>UF15 (74LS08), pins 1, 2 → 3</td><td>The dots, blanked outside the picture by CBLANK*</td></tr>
+      <tr><td>UE22 (74LS74)</td><td>The dots and the half-intensity bit, each caught on the dot clock: the video line and DIM. The video flip-flop is held clear until the ROM writes to port <code>1Ch</code></td></tr>
+    </table></div>
+    <p>So a blinking character goes dark in the blink phase, and a blinking reverse-video character shows un-reversed in it, not dark. Reverse video works in both character sets: on this schematic nothing joins INV VID to the alternate-font bit. CBLANK* is HBLANK* and VBLANK* (UE21, pins 12, 13 → 11) delayed by two more flip-flops of UE19. BLINK RATE is bit 4 of the real-time clock, UE13 (74LS393): its first half counts vertical blanking and its last output clocks the second half, so the blink turns over every 16 frames. UF13 (74LS244) puts the count on the data bus for port <code>18h</code>.</p>
 
     <h3 id="hw-kbd">Keyboard</h3>
     <p>The keyboard is an 8 × 8 matrix read with <code>IN A,(14h)</code>. The upper half of the address bus (A8–A15) selects the rows, one bit per row, and a pressed key reads as a 0 in its column.</p>
@@ -466,6 +530,21 @@
     <p><b>The modem port's clock switches.</b> TXC SEL and RXC SEL are PB5 and PB4 of the system PIA, with pull-ups. Each drives one 4066 switch directly and a second through an inverter (UE2): low, the SIO's clock pin is joined to COMM CLK A; high, to the clock the modem sends on pin 15 (transmit) or pin 17 (receive) of P1, through a 1489 receiver. That lets a synchronous modem supply the clocks.</p>
     <p><b>The connectors.</b> P1 (“to modem or DCE”) carries channel A's data, RTS, CTS, DCD and DTR through 1488 drivers and 1489 receivers; its DSR and RI lines go to PB6 and PB7 of the system PIA. P2 (“to printer or DTE”) carries channel B. In the emulator a plugged-in device holds CTS and DCD active, and DSR on the modem port; RI is left idle, and the device ignores RTS and DTR.</p>
 
+    <h3 id="hw-ieee">The IEEE-488 / parallel port</h3>
+    <p>From schematic sheet 14. The port is the second 6821 (UD8) behind open-collector gates. The PIA works in true-high logic and the gates turn it over, so on the connector every line is low when true, as IEEE-488 requires. Each line has 3.3 kΩ to +5 V and 6.8 kΩ to ground, so a line nobody drives is high.</p>
+    <div class="tablewrap"><table class="ref">
+      <tr><th>Line</th><th>PIA</th><th>How</th></tr>
+      <tr><td>DIO1–DIO8</td><td>PA0–PA7</td><td>PB0 low: 7438s (UE9, UE10) drive the lines, DIO = not PA. PB0 high: the receivers (UF9, UF10) put not-DIO on the port A pins</td></tr>
+      <tr><td>DAV, EOI</td><td>PB5, PB3</td><td>PB2 low: a 7438 (UE8) drives them. PB2 high: a 74LS03 (UF8) reads them back onto the same pins</td></tr>
+      <tr><td>NRFD, NDAC</td><td>PB7, PB6</td><td>The same with PB1: low to drive them, high to read them</td></tr>
+      <tr><td>ATN</td><td>PB4</td><td>Through a 7406 (UF7), always driven</td></tr>
+      <tr><td>IFC, REN</td><td>CA2, CB2</td><td>Through 7406s</td></tr>
+      <tr><td>SRQ</td><td>CA1</td><td>Through a NOR (UE6) with PB1: CA1 is high while SRQ is low and PB1 is high</td></tr>
+    </table></div>
+    <p>After a reset the PIA's pins are inputs and float high, so the data and handshake lines are let go, but ATN, IFC and REN sit low until the software sets the PIA up. The sheet labels the receivers UF9 and UF10 as 74LS08 but draws them, like UF8, as NAND gates; only that makes sense of the circuit and of the ROM, which complements what it reads from port A, so they are treated as NAND gates here.</p>
+    <p><b>How the ROM uses it.</b> This was read from the ROM (version 1.2) at work. For its <code>CEN</code> device it makes port A an output, writes each byte complemented so that the wires carry it true-high, and pulses PB5 so that DAV goes low for a moment: the strobe. Before each byte it reads PB6, which follows NDAC, and sends only when NDAC is low: the cable in the manual joins NDAC to the printer's BUSY. If the line stays high for 65,536 tries it reports the device not ready. The manual's cable also brings the printer's own strobe to SRQ and an “input ready” pulse out on IFC, for reading from a parallel device; the emulated printer does not send. For its <code>IEEE</code> device the ROM sends, for every character, the listen address <code>24h</code> (address 4) with ATN low, the character with ATN high, then unlisten (<code>3Fh</code>) with ATN low, each with the full three-wire handshake.</p>
+    <p><b>The speaker.</b> PB3 of the system PIA drives an audio transducer (X2) through a 7406 inverter (UF7). The software makes the tone itself by turning the bit on and off: the ROM's error beep is about 600 Hz for a third of a second.</p>
+
     <h3 id="hw-int">Interrupts and timing</h3>
     <ul class="features">
       <li><b>Sources:</b> the two PIAs and the SIO share the /INT line. The CPU runs in interrupt mode 2.</li>
@@ -507,8 +586,9 @@
     <ul class="features">
       <li><b>Disk controller:</b> the Read Track command, write precompensation and the analogue side of reading. Disk images hold sectors, not flux, so copy-protection tricks are not reproduced.</li>
       <li><b>Serial ports:</b> the SIO's synchronous modes, a clock from the modem (so the modem port stands still while its select lines are high), and the ring indicator. The 8253's output is treated as a clock only in modes 2 and 3; a one-shot mode gives the SIO no clock. Line noise, framing errors and a device at the wrong baud rate are not modelled: what a device sends always arrives intact.</li>
-      <li><b>IEEE-488 port:</b> the PIA is there, with nothing attached.</li>
-      <li><b>Speaker</b></li>
+      <li><b>IEEE-488 port:</b> the gates between the PIA and the connector are worked out but not drawn as chips, so they take no faults. The two printers only receive: there is no device that talks, raises SRQ or answers a poll, and no parallel input.</li>
+      <li><b>Display timing:</b> the chain that makes the dot and character clocks, the scan lines, sync and blanking and steps through the video RAM (sheets 6 to 9) is not drawn as chips. A clock pin of a display chip can be faulted, but the latch then holds one fixed value, which is a simplification.</li>
+      <li><b>Speaker:</b> the tone is right; the transducer's own sound is not imitated.</li>
     </ul>
 
     <footer><a href="../">&larr; Back to Osborne Executive</a> · <a href="../../emulators/">Emulators</a> · <a href="../../">All projects</a></footer>
