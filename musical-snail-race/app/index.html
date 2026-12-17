@@ -66,18 +66,50 @@ header>div:first-child{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap
 {
 const $=id=>document.getElementById(id);
 const TK={w:32,h:16,q:8,e:4,s:2};               // note lengths in ticks, as SimpleMusic counts them (32 = whole note)
-// Frère Jacques (traditional), in F: [ticks, MIDI pitch, syllable], a trailing "-" when the word carries on
-const FJ=(()=>{const P={C:60,F:65,G:67,A:69,B:70,c:72,d:74};
-  const R='qF qG qA qF qF qG qA qF qA qB hc qA qB hc ec ed ec eB qA qF ec ed ec eB qA qF qF qC hF qF qC hF'.split(' ');
-  const L='Frè- re Jac- ques Frè- re Jac- ques Dor- mez vous? Dor- mez vous? Son- nez les ma- ti- nes Son- nez les ma- ti- nes Ding, dang, dong. Ding, dang, dong.'.split(' ');
-  return R.map((x,i)=>[TK[x[0]],P[x[1]],L[i]])})();
+// Songs, all public domain: bars split by "|"; a note is its length (w h q e s, "." for dotted) and
+// its pitch (F#4, Bb4, C5) or r for a rest; the words give one syllable per sung note, "_" for none,
+// a trailing "-" when the word carries on.
+function song(beats,bt,notes,words){
+  const L=words.split(' '),SEM={C:0,D:2,E:4,F:5,G:7,A:9,B:11};let w=0;
+  const n=notes.replace(/\|/g,' ').split(' ').filter(Boolean).map(x=>{
+    const m=/^([whqes])(\.?)(r|([A-G])([#b]?)(\d))$/.exec(x),t=TK[m[1]]*(m[2]?1.5:1);
+    if(m[3]=='r')return [t,0];
+    const ly=L[w++];return [t,(+m[6]+1)*12+SEM[m[4]]+(m[5]=='#'?1:m[5]=='b'?-1:0),ly=='_'?'':ly]});
+  return {beats,bt,n};
+}
+const SONGS=[
+ ['6: Frère Jacques',song(4,8,
+  'qF4 qG4 qA4 qF4|qF4 qG4 qA4 qF4|qA4 qBb4 hC5|qA4 qBb4 hC5|eC5 eD5 eC5 eBb4 qA4 qF4|eC5 eD5 eC5 eBb4 qA4 qF4|qF4 qC4 hF4|qF4 qC4 hF4',
+  'Frè- re Jac- ques Frè- re Jac- ques Dor- mez vous? Dor- mez vous? Son- nez les ma- ti- nes Son- nez les ma- ti- nes Ding, dang, dong. Ding, dang, dong.')],
+ ['7: Twinkle, Twinkle',song(4,8,
+  'qC4 qC4 qG4 qG4|qA4 qA4 hG4|qF4 qF4 qE4 qE4|qD4 qD4 hC4|qG4 qG4 qF4 qF4|qE4 qE4 hD4|qG4 qG4 qF4 qF4|qE4 qE4 hD4|qC4 qC4 qG4 qG4|qA4 qA4 hG4|qF4 qF4 qE4 qE4|qD4 qD4 hC4',
+  'Twin- kle, twin- kle, lit- tle star, How I won- der what you are! Up a- bove the world so high, Like a dia- mond in the sky. Twin- kle, twin- kle, lit- tle star, How I won- der what you are!')],
+ ['8: Mary Had a Little Lamb',song(4,8,
+  'qE4 qD4 qC4 qD4|qE4 qE4 hE4|qD4 qD4 hD4|qE4 qG4 hG4|qE4 qD4 qC4 qD4|qE4 qE4 qE4 qE4|qD4 qD4 qE4 qD4|wC4',
+  'Ma- ry had a lit- tle lamb, lit- tle lamb, lit- tle lamb, Ma- ry had a lit- tle lamb, its fleece was white as snow.')],
+ ['9: London Bridge',song(4,8,
+  'q.G4 eA4 qG4 qF4|qE4 qF4 hG4|qD4 qE4 hF4|qE4 qF4 hG4|q.G4 eA4 qG4 qF4|qE4 qF4 hG4|hD4 hG4|qE4 qC4 hr',
+  'Lon- don Bridge is fall- ing down, fall- ing down, fall- ing down, Lon- don Bridge is fall- ing down, my fair la- dy.')],
+ ['10: Ode to Joy',song(4,8,
+  'qF#4 qF#4 qG4 qA4|qA4 qG4 qF#4 qE4|qD4 qD4 qE4 qF#4|q.F#4 eE4 hE4|qF#4 qF#4 qG4 qA4|qA4 qG4 qF#4 qE4|qD4 qD4 qE4 qF#4|q.E4 eD4 hD4',
+  'Freu- de, schö- ner Göt- ter- fun- ken, Toch- ter aus E- ly- si- um, Wir be- tre- ten feu- er- trun- ken, Himm- li- scher, dein Hei- lig- tum!')],
+ ['11: Jingle Bells',song(4,8,
+  'qB4 qB4 hB4|qB4 qB4 hB4|qB4 qD5 q.G4 eA4|wB4|qC5 qC5 q.C5 eC5|qC5 qB4 qB4 eB4 eB4|qB4 qA4 qA4 qB4|hA4 hD5|qB4 qB4 hB4|qB4 qB4 hB4|qB4 qD5 q.G4 eA4|wB4|qC5 qC5 q.C5 eC5|qC5 qB4 qB4 eB4 eB4|qD5 qD5 qC5 qA4|wG4',
+  'Jin- gle bells, jin- gle bells, jin- gle all the way! Oh what fun it is to ride in a one- horse o- pen sleigh, hey! Jin- gle bells, jin- gle bells, jin- gle all the way! Oh what fun it is to ride in a one- horse o- pen sleigh!')],
+ ['12: Row Your Boat',song(2,12,
+  'q.C4 q.C4|qC4 eD4 q.E4|qE4 eD4 qE4 eF4|h.G4|eC5 eC5 eC5 eG4 eG4 eG4|eE4 eE4 eE4 eC4 eC4 eC4|qG4 eF4 qE4 eD4|h.C4',
+  'Row, row, row your boat, gent- ly down the stream. Mer- ri- ly, mer- ri- ly, mer- ri- ly, mer- ri- ly, life is but a dream.')],
+ ['13: Silent Night',song(3,8,
+  'q.G4 eA4 qG4|h.E4|q.G4 eA4 qG4|h.E4|hD5 qD5|h.B4|hC5 qC5|h.G4|hA4 qA4|q.C5 eB4 qA4|q.G4 eA4 qG4|h.E4|hA4 qA4|q.C5 eB4 qA4|q.G4 eA4 qG4|h.E4|hD5 qD5|q.F5 eD5 qB4|h.C5|h.E5|qC5 qG4 qE4|q.G4 eF4 qD4|h.C4',
+  'Si- lent night, _ ho- ly night, _ All is calm, all is bright, \'Round yon vir- gin moth- er and child, _ Ho- ly in- fant so ten- der and mild, Sleep in heav- en- ly peace, _ Sleep in heav- en- ly _ peace.')],
+];
 const LEVELS=[
  ['1: 1/4 and 1/2','qqqq hh qqqq qqh hqq qqqq hqq hh'],
  ['2: add 1/8','qqqq qqeeq hqq qqeeq eeqqq qqh eeqeeq hh'],
  ['3: 1/8 runs','eeeeqq qqeeee heeee eeqeeq eeeeh qeeqee eeeeeeee qqh'],
  ['4: off the beat','qqqq eqeqq eqeh qqeqe eqeeqe hqq eqeeqe qqh'],
  ['5: shuffle',null],
- ['6: Frère Jacques',null,{beats:4,bt:8,n:FJ}]];
+ ...SONGS.map(([name,tune])=>[name,null,tune])];
 const CELLS=['h','qq','qee','eeq','eeee','eqe'];
 // timing, in beats: judging window, gap in the ground after each onset, landing point
 const G1=.333,LAND=.4,HALF=.083;
