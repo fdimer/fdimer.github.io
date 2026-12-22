@@ -103,6 +103,14 @@ hardware reference), linked by a "Documentation" button (`class="button secondar
   too), and point the hex view at RAM. The scripts for the machines take the ROM path
   from an environment variable; never copy a ROM into the repo.
 
+## On-screen keyboard
+
+Every emulator with a keyboard or a terminal shows an on-screen keyboard on phones and tablets (a tick box
+elsewhere). Except in the Osborne, it is one shared block, `<!-- on-screen keyboard: ... -->`, at the end of each
+branch's page (for the TRS-80 and the MicroBee it is `tools/osk.html`, added by the page generator; for the two ULA
+benches it ends `page.src.html`). It sends ordinary key events to the screen, so it needs no per-machine key table.
+When changing it, change the block in every branch. The Osborne has its own, in its key matrix's layout.
+
 ## Related
 
 - The aWkward sn@ail business website is a separate site:
