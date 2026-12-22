@@ -41,6 +41,7 @@
       <li><b>Debugging:</b> all of Z80 Bench's tools, including stepping clock by clock, bus timing, breakpoints and register, memory, pin and bus stops</li>
       <li><b>I/O chips:</b> the two PIAs, the SIO and the FD1793 disk controller take the same faults, wired to the board's lines as on the schematic. Hold a chip select, a strobe, RESET* or the interrupt line, cut a PIA's bank line or the controller's STEP, TR00* or read data, and watch the ROM and CP/M cope, or not</li>
       <li><b>Timing bench:</b> a separate page that simulates the oscillator, clock divider, memory decoding, RAM timing and I/O timing chip by chip from sheet 2 of the schematic, with a logic analyser view of every chip output. It can reproduce a real fault: a flip-flop that cuts the RAM's RAS pulse from 320 ns to 75 ns</li>
+      <li><b>Menu ROM:</b> a replacement boot ROM written for this machine, a 27512 behind a small latch. A reset shows a menu: board, keyboard, serial and disk tests, the original ROM (which then boots CP/M as usual), or programs kept in the ROM: a monitor, a serial terminal, a text editor, chess, checkers, a spreadsheet, a few games, a small BASIC and a Z80 assembler. It runs in the emulator (Load ROM takes the 64K image) and has not yet been tried on a real machine. The original ROM is not included: the build takes it from your own copy.</li>
       <li><b>Fault finding:</b> faults are listed in the Debug pane; you can also pull a chip off the bus altogether</li>
     </ul>
 
@@ -50,6 +51,7 @@
     <h2>Source</h2>
     <a class="button secondary" href="https://github.com/fdimer/z80-bench/tree/osborne">View on GitHub (osborne branch)</a>
     <a class="button secondary" href="https://github.com/fdimer/z80-bench/tree/osborne-timing/timing">Timing bench source (osborne-timing branch)</a>
+    <a class="button secondary" href="https://github.com/fdimer/z80-bench/tree/osborne/menu-rom">Menu ROM source and wiring</a>
 
     <h2>Licence</h2>
     <p>The emulator is free for anyone to use non-commercially under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial License 1.0.0</a>. The Osborne Executive ROM is not part of this project.</p>
