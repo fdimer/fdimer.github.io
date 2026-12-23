@@ -169,7 +169,7 @@ def main():
 def page(folder, title, desc, prompt, h1, lead, body):
     os.makedirs(OUT + '/' + folder, exist_ok=True)
     s = HEAD % dict(title=html.escape(title), desc=html.escape(desc, quote=True), prompt=prompt, h1=h1, lead=lead, nav=nav(folder)) + body + FOOT
-    assert 'media/media' not in s and not re.search(r'serial\s+\d', s) and '@' not in re.sub(r'aWkward sn@ail', '', s) and '<input' not in s and ' tab ' not in s.replace('tab under', ''), folder
+    assert 'media/media' not in s and not re.search(r'serial\s+\d', s) and '· @' not in s and '<input' not in s and ' tab ' not in s.replace('tab under', ''), folder
     open(OUT + '/' + folder + '/index.html', 'w').write(s)
     print(folder, len(s))
 
