@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Osborne Executive repair and menu ROM</title>
+  <meta name="description" content="Bringing a blank-screen Osborne Executive back to life: the repair record with scope captures, a reference on dynamic RAM timing, and a replacement menu ROM with its add-on board, schematic and bring-up steps.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../personal/">&larr; Miscellaneous projects</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">INSERT DISK IN DRIVE A</p>
+      <h1>Osborne Executive repair and menu ROM</h1>
+      <p class="lead">A 1983 Osborne Executive that showed a blank screen, how it was brought back, and what was built for it afterwards. Two faults were found with a test ROM written for the job and a four-channel scope: two bad character RAMs, and a 74S74 flip-flop that cut the dynamic RAM's row strobe from about 320 ns to about 75 ns. The machine now starts its original ROM. A replacement menu ROM with a small add-on board has been designed and runs in the emulator; it has not yet been built.</p>
+    </header>
+
+    <a class="button" href="repair/">Repair record</a>
+    <a class="button secondary" href="dram/">Dynamic RAM reference</a>
+    <a class="button secondary" href="menu-rom/">Menu ROM and add-on</a>
+
+    <figure class="fig">
+      <img src="img/exec-sign-on.jpg" width="1200" height="683" alt="The Executive's sign-on screen after the repair: the EXECUTIVE box and INSERT DISK IN DRIVE A AND PRESS RETURN">
+      <figcaption>After the repair: the original ROM's sign-on screen.</figcaption>
+    </figure>
+
+    <h2>The three documents</h2>
+    <ul class="features">
+      <li><b><a href="repair/">Repair record</a>:</b> the two faults, how each was found and proved, every scope capture, matched captures of the new and the old flip-flop, the wrong turns taken on the way, and the parts replaced</li>
+      <li><b><a href="dram/">Dynamic RAM: RAS, CAS and refresh</a>:</b> what the two strobes do inside a 4164, what a healthy read, write and refresh cycle looks like, the limits the chip sets, and what the faulty flip-flop did to them</li>
+      <li><b><a href="menu-rom/">Menu ROM and add-on</a>:</b> a 27512 in place of the boot ROM, switched in 8K slices by a 74LS74 and a 74LS08. Wiring, a schematic sheet, a stripboard layout, how the code drives the latch, and a step-by-step bring-up. A reset shows a menu: board tests, programs kept in the ROM, or the original ROM, which boots CP/M as before</li>
+    </ul>
+
+    <h2>The emulators</h2>
+    <ul class="features">
+      <li><b><a href="../osborne-executive/">Osborne Executive emulator</a>:</b> the machine modelled from its schematics on <a href="../z80-bench/">Z80 Bench</a>. It runs the menu ROM: Load ROM accepts the 64K image and models the latch</li>
+      <li><b><a href="../osborne-executive/timing/">Timing bench</a>:</b> the oscillator, clock divider, memory decoding and RAM timing simulated chip by chip, with a logic analyser view. It can switch the flip-flop fault on and off and reproduces the measured figures to within about 20 ns</li>
+    </ul>
+
+    <a class="button secondary" href="../osborne-executive/app/">Open the emulator</a>
+    <a class="button secondary" href="../osborne-executive/timing/">Open the timing bench</a>
+    <a class="button secondary" href="https://github.com/fdimer/z80-bench/tree/osborne/menu-rom">Menu ROM source</a>
+
+    <h2>What is not here</h2>
+    <p>No ROM image is published. The Executive's own ROM is Osborne's, and the full menu ROM image contains it, so the menu ROM is built from source with your own copy of the original. The schematic of the add-on is a new drawing; the machine's own schematics are not reproduced.</p>
+
+    <p>Worked through with Claude.</p>
+
+    <footer><a href="../personal/">&larr; Back to miscellaneous projects</a> · <a href="../">All projects</a></footer>
+  </main>
+</body>
+</html>

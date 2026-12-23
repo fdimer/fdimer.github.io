@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dynamic RAM: RAS, CAS and refresh</title>
+  <meta name="description" content="What RAS and CAS do inside a 4164 dynamic RAM, what a healthy read, write and refresh cycle looks like on a scope, the limits the chip sets, and what a faulty flip-flop did to them on an Osborne Executive.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../">&larr; Osborne Executive repair and menu ROM</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">RAS* CAS* WE*</p>
+      <h1>Dynamic RAM: RAS, CAS and refresh</h1>
+      <p class="lead">A 64K dynamic RAM such as the 4164 does nothing until it is given two strobes in the right order and for long enough: RAS* to pick a row, then CAS* to pick one bit of that row. This page is the reference that was missing during <a href="../repair/">the repair</a>: what each strobe does, what a healthy cycle looks like on a scope, and what the Executive’s faulty UB24 did to it.</p>
+    </header>
+
+    <div>
+      <a class="button secondary" href="../repair/">Repair record</a>
+      <a class="button secondary" href="../menu-rom/">Menu ROM and add-on</a>
+      <a class="button secondary" href="../../osborne-executive/">Osborne Executive emulator</a>
+      <a class="button secondary" href="../../osborne-executive/timing/">Timing bench</a>
+    </div>
+
+<h2 id="inside-a-4164">Inside a 4164</h2>
+<p>A 4164 holds 65,536 bits, so it needs a 16-bit address, but it has
+only eight address pins. It takes the address in two halves, one after
+the other, and the two strobes say which half is on the pins:</p>
+<ul>
+<li><strong>RAS* (row address strobe).</strong> When it falls, the
+chip captures the eight address pins as the row number, selects that row
+of 256 cells, and its sense amplifiers read all 256 cells of the row.
+Reading a cell drains its tiny capacitor, so the amplifiers also write
+every bit of the row back. That write-back only completes if RAS* stays
+low long enough.</li>
+<li><strong>CAS* (column address strobe).</strong> When it falls, the
+chip captures the same eight pins again, now as the column number, and
+picks one of the 256 bits the sense amplifiers are holding. On a read it
+drives that bit onto DOUT for as long as CAS* stays low. On a write (WE*
+low) it replaces that bit with DIN.</li>
+</ul>
+<p>Between the two strobes, the board must swap the address pins from
+the row half to the column half. On the Executive that is the job of
+RAE* and CAE*.</p>
+<figure class="fig">
+<a href="../img/inside-4164.png"><img src="../img/inside-4164.png" width="1344" height="738" loading="lazy" alt="Inside a 4164 · the two latches are what RAS* and CAS* clock"></a>
+<figcaption>Inside a 4164 · the two latches are what RAS* and CAS* clock</figcaption>
+</figure>
+<p>Two consequences matter for fault-finding. First, CAS* means nothing
+on its own: if RAS* was not low when CAS* fell, the chip is not selected
+and DOUT stays floating. Second, every cycle with RAS* in it refreshes
+one row, whether or not CAS* follows.</p>
+<h2 id="read-write-and-refresh">Read, write and refresh</h2>
+<p><strong>Read.</strong> Row address on the pins, RAS* falls. The
+address is swapped to the column half. CAS* falls. About 100 ns later
+the bit appears on DOUT and stays until CAS* rises. RAS* must stay low
+well after CAS* has fallen; it may then rise before CAS* does.</p>
+<p><strong>Write.</strong> The same sequence, with WE* low and the data
+on DIN before CAS* falls (an “early write”). The chip stores DIN at the
+falling edge of CAS* and never drives DOUT. The Executive’s RAM board
+joins each chip’s DIN and DOUT to one data line, which is safe because
+DOUT stays off during an early write.</p>
+<p><strong>Refresh.</strong> A cell’s charge leaks away in milliseconds,
+so every row has to be read and rewritten regularly. A refresh cycle is
+a RAS* pulse with a row address and no CAS*: the sense amplifiers
+rewrite that row and nothing reaches the data pin. The Z80 provides the
+row address itself. After every opcode fetch it puts its R register on
+the address bus and pulls RFSH* and MREQ* low for half of the fetch, and
+R counts up by one each time, so the rows are visited in turn.</p>
+<p>The Z80’s R register counts only 7 bits, which covers 128 rows. Some
+64K RAMs are built to need only 128 refresh addresses and suit the Z80
+directly; others need 256 and want an eighth bit from the board. How the
+Executive’s RAM board handles that has not been checked.</p>
+<p>On a scope, then, a healthy Z80 board shows two kinds of RAS pulse:
+one with a CAS* pulse after it for each real RAM access, and one on its
+own after every opcode fetch.</p>
+<figure class="fig">
+<a href="../img/ram-pins-timing.png"><img src="../img/ram-pins-timing.png" width="1344" height="1138" loading="lazy" alt="At the RAM chip&#x27;s pins · times for the Executive, from the scope captures and the timing bench, rounded"></a>
+<figcaption>At the RAM chip's pins · times for the Executive, from the scope captures and the timing bench, rounded</figcaption>
+</figure>
+<h2 id="the-limits-a-4164-sets">The limits a 4164 sets</h2>
+<p>These are typical figures for a 150 ns part (a “-15”). Parts differ
+by maker and speed grade, so check the datasheet for the exact chip
+before relying on a margin. The last column is the Executive after the
+repair.</p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Interval</th>
+<th>Datasheet name</th>
+<th>Typical limit</th>
+<th>This board</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RAS* low</td>
+<td>tRAS</td>
+<td>at least 150 ns, at most 10 µs</td>
+<td>about 320 ns</td>
+</tr>
+<tr>
+<td>RAS* high between cycles</td>
+<td>tRP</td>
+<td>at least 100 ns</td>
+<td>180 ns or more</td>
+</tr>
+<tr>
+<td>Row address held after RAS* falls</td>
+<td>tRAH</td>
+<td>at least 20 ns</td>
+<td>about 75 ns</td>
+</tr>
+<tr>
+<td>RAS* fall to CAS* fall</td>
+<td>tRCD</td>
+<td>25 to 75 ns for full speed; longer just delays the data</td>
+<td>about 100 ns</td>
+</tr>
+<tr>
+<td>CAS* low</td>
+<td>tCAS</td>
+<td>at least 75 ns</td>
+<td>about 410 ns</td>
+</tr>
+<tr>
+<td>RAS* still low after CAS* falls</td>
+<td>tRSH</td>
+<td>at least 75 to 100 ns</td>
+<td>about 220 ns</td>
+</tr>
+<tr>
+<td>Data valid after CAS* falls</td>
+<td>tCAC</td>
+<td>at most 100 ns</td>
+<td>read by the Z80 about 300 ns later</td>
+</tr>
+<tr>
+<td>Each row refreshed</td>
+<td>tREF</td>
+<td>every 2 ms (128-row parts) or 4 ms (256-row parts)</td>
+<td>every opcode fetch steps one row</td>
+</tr>
+</tbody>
+</table></div>
+<p>The three to check first on a dead RAM bank are tRAS, tRCD and tRSH,
+measured at a RAM chip’s own pins: pin 4 (RAS*) and pin 15 (CAS*).</p>
+<h2 id="what-the-ub24-fault-did-at-the-ram-chips">What the UB24 fault
+did at the RAM chips</h2>
+<p>The first half of UB24 let its output fall as soon as the cycle
+began, not on the clock edge. That one early edge broke the RAM in three
+separate ways, any one of which would have been enough:</p>
+<ol type="1">
+<li><strong>The row strobe was too short.</strong> RAS* was low for
+about 75 ns where the chips need at least 150 ns. The sense amplifiers
+had barely started when RAS* rose again.</li>
+<li><strong>RAS* was gone before CAS* could use it.</strong> CAS*
+fell early too, about 20 ns after RAS*, and RAS* rose again about 50 ns
+later, short of the 75 to 100 ns the chip needs. The chips never treated
+the cycle as an access, so DOUT stayed floating. With nothing driving
+the data line the Z80 read FFh, in every bit, in both banks. That is the
+all-FF result on the test ROM.</li>
+<li><strong>Refresh stopped working.</strong> The refresh pulses were
+cut to the same 75 ns, so no row was properly rewritten. Even if a write
+had landed, the data would have leaked away within
+milliseconds.</li>
+</ol>
+<p>There was a fourth, smaller effect: the address pins swapped from row
+to column almost at the moment RAS* fell, leaving close to no hold time
+for the row address.</p>
+<p>Nothing on the RAM board was faulty. Its 4164s were given strobes
+they are designed to ignore. That is why the fault looked like a dead
+board: every chip behaved correctly and identically.</p>
+<p>The boot ROM never got as far as noticing. It sets its stack at
+FDDCh, on the RAM board, and calls a subroutine within its first few
+instructions. The return address it pushed was lost, the RET popped
+FFFFh, and the Z80 ran off into empty memory before its first I/O
+instruction.</p>
+<h2 id="on-this-board">On this board</h2>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>What the RAM needs</th>
+<th>Signal</th>
+<th>Made by</th>
+<th>Probe at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Row strobe</td>
+<td>RAS (active high on the main board)</td>
+<td>UB21 pin 3, from the request and UB24 pin 5</td>
+<td>P11 pin 7; RAS* at pin 4 of any 4164</td>
+</tr>
+<tr>
+<td>Row address on the pins</td>
+<td>RAE* low</td>
+<td>UB24 pin 8</td>
+<td>P11 pin 19</td>
+</tr>
+<tr>
+<td>Column address on the pins</td>
+<td>CAE* low</td>
+<td>UB24 pin 9</td>
+<td>P11 pin 17</td>
+</tr>
+<tr>
+<td>Column strobe</td>
+<td>CAS*</td>
+<td>UF25, clocked at 24 MHz</td>
+<td>P11 pin 13; pin 15 of any 4164</td>
+</tr>
+<tr>
+<td>Write enable</td>
+<td>RD* inverted, on the RAM board</td>
+<td>Z80 pin 21</td>
+<td>P11 pin 16; pin 3 of any 4164</td>
+</tr>
+<tr>
+<td>Keep off the bus for ROM and video RAM</td>
+<td>ROMDEC*, VRAMDEC*</td>
+<td>UE5</td>
+<td>P11 pins 2 and 4</td>
+</tr>
+<tr>
+<td>Refresh address</td>
+<td>the Z80’s R register on ADR0 to ADR6</td>
+<td>Z80, with RFSH* low</td>
+<td>Z80 pin 28</td>
+</tr>
+</tbody>
+</table></div>
+<p>The order of events in one access, with the chip that causes each, is in the <a href="../repair/#how-the-board-makes-ras-and-cas">repair record</a> under “How the board makes RAS and CAS”.</p>
+<p>The <a href="../../osborne-executive/timing/">timing bench</a> (source in the <a href="https://github.com/fdimer/z80-bench/tree/osborne-timing/timing"><code>osborne-timing</code> branch</a> of the Z80 Bench repository) simulates
+this part of the board chip by chip from the schematic and draws every
+chip output as a logic analyser trace. It reproduces the measured
+figures to within about 20 ns, and it can switch the UB24 fault on and
+off, or stick any output low or high.</p>
+
+    <footer><a href="../">&larr; Back to Osborne Executive repair and menu ROM</a> · <a href="../../personal/">Miscellaneous projects</a> · <a href="../../">All projects</a></footer>
+  </main>
+</body>
+</html>

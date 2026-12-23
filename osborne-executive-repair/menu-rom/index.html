@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Menu ROM for the Osborne Executive</title>
+  <meta name="description" content="A replacement boot ROM for the Osborne Executive: a 27512 behind a two-chip latch. Schematic, stripboard layout, how the code drives it, and a step-by-step bring-up. A reset shows a menu of tests, programs and the original ROM.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../">&larr; Osborne Executive repair and menu ROM</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">27512 · 74LS74 · 74LS08</p>
+      <h1>Menu ROM for the Osborne Executive</h1>
+      <p class="lead">A 27512 that replaces the boot ROM in UD18. A reset shows a menu: board tests, programs kept in the ROM, or the original EXEC ROM, which then boots CP/M as before. Written 22 December 2026.</p>
+    </header>
+
+    <div>
+      <a class="button secondary" href="../repair/">Repair record</a>
+      <a class="button secondary" href="../dram/">Dynamic RAM reference</a>
+      <a class="button secondary" href="../../osborne-executive/">Osborne Executive emulator</a>
+      <a class="button secondary" href="../../osborne-executive/timing/">Timing bench</a>
+    </div>
+
+<p><strong>Status.</strong> Everything below runs in the emulator. None
+of it has been tried on the real machine yet, and the add-on has not
+been built. The serial and disk tests are the parts most likely to need
+adjusting on real hardware, because the emulator’s drive and serial port
+are simpler than the real ones.</p>
+<h2 id="why-an-add-on-is-needed">Why an add-on is needed</h2>
+<p>The board only ever sees 8K of whatever chip is in UD18, at 0000 to
+1FFF. Two things rule out a simple swap:</p>
+<ul>
+<li>CP/M Plus needs the original ROM all the time. In the emulator,
+sitting at the A&gt; prompt reads the ROM about 200,000 times a second,
+and blanking the ROM after boot hangs the machine.</li>
+<li>UD15 cannot hold a second ROM, although its socket and jumper J4
+allow one. EXEC uses the RAM fitted there as its working
+memory.</li>
+</ul>
+<p>So the chip is switched in 8K slices. EXEC tests the system PIA at
+start-up and flips every spare line while it runs from ROM, so the slice
+lines cannot be wired straight to the chip. A latch keeps them away from
+the chip once the original ROM is in view.</p>
+<h2 id="the-add-on">The add-on</h2>
+<p>A 74LS74 and a 74LS08. The 27512 sits in a stacked socket with pins
+1, 26 and 27 bent out, so the main board is not altered. All four
+signals come from the system PIA, UD12.</p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>From</th>
+<th>To</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UD12 pin 34 (RESET*)</td>
+<td>74LS74 pin 4 (set)</td>
+</tr>
+<tr>
+<td>UD12 pin 3 (PA1)</td>
+<td>74LS74 pin 3 (clock)</td>
+</tr>
+<tr>
+<td>Ground</td>
+<td>74LS74 pins 2 and 7, 74LS08 pin 7</td>
+</tr>
+<tr>
+<td>+5 V</td>
+<td>74LS74 pins 14, 1, 10, 11, 12, 13; 74LS08 pins 14, 12, 13</td>
+</tr>
+<tr>
+<td>74LS74 pin 5 (latch output)</td>
+<td>74LS08 pins 2, 5 and 10</td>
+</tr>
+<tr>
+<td>UD12 pin 4 (PA2)</td>
+<td>74LS08 pin 1</td>
+</tr>
+<tr>
+<td>UD12 pin 5 (PA3)</td>
+<td>74LS08 pin 4</td>
+</tr>
+<tr>
+<td>UD12 pin 6 (PA4)</td>
+<td>74LS08 pin 9</td>
+</tr>
+<tr>
+<td>74LS08 pin 3</td>
+<td>EPROM pin 26 (A13)</td>
+</tr>
+<tr>
+<td>74LS08 pin 6</td>
+<td>EPROM pin 27 (A14)</td>
+</tr>
+<tr>
+<td>74LS08 pin 8</td>
+<td>EPROM pin 1 (A15)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Add a 10k pull-up to +5 V on each of the three PA wires: those lines
+float during a reset.</p>
+<figure class="fig">
+<a href="../img/addon-wiring.png"><img src="../img/addon-wiring.png" width="1344" height="738" loading="lazy" alt="Add-on wiring · UD12 to the latch and gates to the 27512"></a>
+<figcaption>Add-on wiring · UD12 to the latch and gates to the 27512</figcaption>
+</figure>
+<p>Read it left to right. RESET* sets the latch and PA1 clocks it. The
+latch output goes to one input of each AND gate, so PA2, PA3 and PA4
+reach the EPROM’s top three address pins only while the latch is set.
+Once it is cleared the three gate outputs sit low whatever the PIA
+does.</p>
+<p>The same circuit as a schematic sheet, in the manner of the main
+board drawings: gate and flip-flop symbols with pin numbers, the PIA
+lines under their schematic names PRI2 to PRI5, and off-sheet flags to
+sheet 4 (the PIA) and sheet 5 (the ROM socket).</p>
+<figure class="fig">
+<a href="../img/addon-schematic.png"><img src="../img/addon-schematic.png" width="1344" height="968" loading="lazy" alt="Add-on schematic · drawn as a supplementary sheet to the main board set"></a>
+<figcaption>Add-on schematic · drawn as a supplementary sheet to the main board set</figcaption>
+</figure>
+<p>The small circles on PR and CLR mean active low. RESET* low presets
+U1A, so LATCH goes high and the three gates pass PRI3 to PRI5 through to
+A13 to A15. D is grounded, so the first rising edge on PRI2 clocks a 0
+in: LATCH goes low and the gate outputs stay low until the next reset.
+This sheet is a new drawing, not an Osborne one, and the net name LATCH is new.</p>
+<p>How it behaves:</p>
+<ul>
+<li>A reset sets the latch. The PA lines float high, so the chip
+shows slice 7, the menu.</li>
+<li>While the latch is set, PA2 to PA4 choose one of eight
+slices.</li>
+<li>The first rising edge on PA1 clears the latch. All three address
+lines are then held low, which is slice 0, the original ROM, until the
+next reset.</li>
+</ul>
+<p>PA1 to PA5 are the bank lines PRI2 to PRI6. On the schematic (sheet
+4) they go only to connector pins 62 to 66, and the standard RAM board
+does not use them.</p>
+<p>Without the add-on, a 27512 (or the menu slice alone in a 28C64)
+plugged straight into UD18 still shows the menu, and the board tests
+work. Booting the disk and the programs need the add-on, and the menu
+says so.</p>
+<h2 id="building-it-on-stripboard">Building it on stripboard</h2>
+<p>The add-on fits a piece of stripboard 18 holes wide and 16 strips
+deep, about 46 by 41 mm, mounted beside UD18. The layout below follows
+the wiring table above connection for connection. It has been checked
+against that table strip by strip, but not built.</p>
+<figure class="fig">
+<a href="../img/stripboard.png"><img src="../img/stripboard.png" width="1344" height="944" loading="lazy" alt="Stripboard layout · 18 holes by 16 strips, component side up"></a>
+<figcaption>Stripboard layout · 18 holes by 16 strips, component side up</figcaption>
+</figure>
+<p>Strips are numbered 1 to 16 from the top and hole columns are
+lettered A to R. A position is always written as a column and a strip
+(“column D, strip 6”), never as a letter and number together, so that it
+cannot be mistaken for an address line such as A13.</p>
+<p><strong>Chips.</strong> Both go in 14-pin sockets, pin 1 at the top
+left: pins 1 to 7 down column H, pins 14 to 8 down column K. The 74LS74
+sits on strips 2 to 8 and the 74LS08 on strips 10 to 16.</p>
+<p><strong>Cuts.</strong> Twelve, all in column I, under the chips:
+strips 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 15 and 16. Two strips under the
+chips are deliberately left whole. Strip 2 joins 74LS74 pins 1 and 14,
+which both want +5 V. Strip 14 joins 74LS08 pins 5 and 10, which both
+want the latch output.</p>
+<p>The cuts are made on the copper side, where left and right are
+swapped. Push a pin through each hole to be cut from the component side,
+then turn the board over and cut where the pins show.</p>
+<p><strong>What each strip carries</strong></p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Strip</th>
+<th>Left of the cut (columns A to H)</th>
+<th>Right of the cut (columns K to R)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Ground rail, whole strip</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>+5 V rail, whole strip: 74LS74 pins 1 and 14</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>74LS74 pin 2: ground</td>
+<td>pin 13: +5 V</td>
+</tr>
+<tr>
+<td>4</td>
+<td>pin 3: PA1</td>
+<td>pin 12: +5 V</td>
+</tr>
+<tr>
+<td>5</td>
+<td>pin 4: RESET*</td>
+<td>pin 11: +5 V</td>
+</tr>
+<tr>
+<td>6</td>
+<td>pin 5: latch output</td>
+<td>pin 10: +5 V</td>
+</tr>
+<tr>
+<td>7</td>
+<td>pin 6: not used</td>
+<td>pin 9: not used</td>
+</tr>
+<tr>
+<td>8</td>
+<td>pin 7: ground</td>
+<td>pin 8: not used</td>
+</tr>
+<tr>
+<td>9</td>
+<td>+5 V rail, whole strip</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td>74LS08 pin 1: PA2</td>
+<td>pin 14: +5 V</td>
+</tr>
+<tr>
+<td>11</td>
+<td>pin 2: latch output</td>
+<td>pin 13: +5 V</td>
+</tr>
+<tr>
+<td>12</td>
+<td>pin 3: to EPROM pin 26</td>
+<td>pin 12: +5 V</td>
+</tr>
+<tr>
+<td>13</td>
+<td>pin 4: PA3</td>
+<td>pin 11: not used</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Latch output, whole strip: pins 5 and 10</td>
+<td></td>
+</tr>
+<tr>
+<td>15</td>
+<td>pin 6: to EPROM pin 27</td>
+<td>pin 9: PA4</td>
+</tr>
+<tr>
+<td>16</td>
+<td>pin 7: ground</td>
+<td>pin 8: to EPROM pin 1</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Wire links.</strong> Thirteen. Any link longer than one strip
+crosses other strips, so use insulated wire for those.</p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Column</th>
+<th>Strips</th>
+<th>What it joins</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F</td>
+<td>1 to 3</td>
+<td>Ground to 74LS74 pin 2</td>
+</tr>
+<tr>
+<td>G</td>
+<td>1 to 8</td>
+<td>Ground to 74LS74 pin 7</td>
+</tr>
+<tr>
+<td>F</td>
+<td>8 to 16</td>
+<td>Ground on to 74LS08 pin 7</td>
+</tr>
+<tr>
+<td>D</td>
+<td>6 to 11</td>
+<td>Latch output to 74LS08 pin 2</td>
+</tr>
+<tr>
+<td>E</td>
+<td>11 to 14</td>
+<td>Latch output on to 74LS08 pins 5 and 10</td>
+</tr>
+<tr>
+<td>L</td>
+<td>2 to 3</td>
+<td>+5 V to 74LS74 pin 13</td>
+</tr>
+<tr>
+<td>M</td>
+<td>2 to 4</td>
+<td>+5 V to 74LS74 pin 12</td>
+</tr>
+<tr>
+<td>N</td>
+<td>2 to 5</td>
+<td>+5 V to 74LS74 pin 11</td>
+</tr>
+<tr>
+<td>O</td>
+<td>2 to 6</td>
+<td>+5 V to 74LS74 pin 10</td>
+</tr>
+<tr>
+<td>P</td>
+<td>2 to 9</td>
+<td>+5 V down to the second rail</td>
+</tr>
+<tr>
+<td>L</td>
+<td>9 to 10</td>
+<td>+5 V to 74LS08 pin 14</td>
+</tr>
+<tr>
+<td>M</td>
+<td>9 to 11</td>
+<td>+5 V to 74LS08 pin 13</td>
+</tr>
+<tr>
+<td>N</td>
+<td>9 to 12</td>
+<td>+5 V to 74LS08 pin 12</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Parts</strong></p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Part</th>
+<th>Column</th>
+<th>Strips</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10k resistor</td>
+<td>B</td>
+<td>9 to 10, standing on end</td>
+<td>Pull-up on PA2</td>
+</tr>
+<tr>
+<td>10k resistor</td>
+<td>C</td>
+<td>9 to 13</td>
+<td>Pull-up on PA3</td>
+</tr>
+<tr>
+<td>10k resistor</td>
+<td>O</td>
+<td>12 to 15</td>
+<td>Pull-up on PA4</td>
+</tr>
+<tr>
+<td>100 nF capacitor</td>
+<td>B</td>
+<td>1 to 2</td>
+<td>Supply decoupling for the 74LS74</td>
+</tr>
+<tr>
+<td>100 nF capacitor</td>
+<td>A</td>
+<td>8 to 9</td>
+<td>Supply decoupling for the 74LS08</td>
+</tr>
+</tbody>
+</table></div>
+<p>The two capacitors are an addition to the wiring table: one across
+the supply beside each chip is normal practice for TTL on a board fed
+through long leads.</p>
+<p><strong>Flying leads.</strong> Ten: five from UD12, three to the
+bent-out EPROM pins, and two for power. Take +5 V and ground from the
+stacked socket itself (pin 28 is +5 V and pin 14 is ground), so that
+eight of the ten leads are only as long as the gap between the
+stripboard and UD18.</p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Column</th>
+<th>Strip</th>
+<th>Goes to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>1</td>
+<td>Ground: EPROM socket pin 14</td>
+</tr>
+<tr>
+<td>A</td>
+<td>2</td>
+<td>+5 V: EPROM socket pin 28</td>
+</tr>
+<tr>
+<td>A</td>
+<td>4</td>
+<td>UD12 pin 3 (PA1)</td>
+</tr>
+<tr>
+<td>A</td>
+<td>5</td>
+<td>UD12 pin 34 (RESET*)</td>
+</tr>
+<tr>
+<td>A</td>
+<td>10</td>
+<td>UD12 pin 4 (PA2)</td>
+</tr>
+<tr>
+<td>A</td>
+<td>12</td>
+<td>EPROM pin 26, bent out</td>
+</tr>
+<tr>
+<td>A</td>
+<td>13</td>
+<td>UD12 pin 5 (PA3)</td>
+</tr>
+<tr>
+<td>A</td>
+<td>15</td>
+<td>EPROM pin 27, bent out</td>
+</tr>
+<tr>
+<td>R</td>
+<td>15</td>
+<td>UD12 pin 6 (PA4)</td>
+</tr>
+<tr>
+<td>R</td>
+<td>16</td>
+<td>EPROM pin 1, bent out</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep the PA1 and RESET* leads as short as the board position allows
+and away from the CRT’s deflection wiring. A spike on PA1 would clear
+the latch, and one on RESET* would set it.</p>
+<p><strong>Order of work</strong></p>
+<ul>
+<li>Make the twelve cuts, then check
+each with a meter: no continuity across column I on those strips,
+continuity on strips 2 and 14.</li>
+<li>Fit the links, shortest
+first.</li>
+<li>Fit the two sockets, the
+resistors and the capacitors.</li>
+<li>Before fitting the chips, check
+with a meter that +5 V (strip 2) reaches socket pins 14 of both chips,
+and 74LS74 pins 1, 10, 11, 12, 13 and 74LS08 pins 12, 13. Check that
+ground (strip 1) reaches both pins 7 and 74LS74 pin 2. Check that strips
+1 and 2 are not shorted.</li>
+<li>Fit the chips and the leads, and
+go on to stage 2 of the bring-up below.</li>
+</ul>
+<h2 id="how-it-fits-the-existing-schematic">How it fits the existing
+schematic</h2>
+<figure class="fig">
+<a href="../img/addon-fit.png"><img src="../img/addon-fit.png" width="1344" height="756" loading="lazy" alt="Where the add-on meets the main board · system PIA port A and the UD18 socket (schematic sheets 2, 4 and 5)"></a>
+<figcaption>Where the add-on meets the main board · system PIA port A and the UD18 socket (schematic sheets 2, 4 and 5)</figcaption>
+</figure>
+<p>The add-on touches the board in two places and changes neither.</p>
+<p><strong>The system PIA, UD12 (sheet 4).</strong> Port A already does
+three jobs, and they carry on as built:</p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Line</th>
+<th>Signal</th>
+<th>Existing job</th>
+<th>With the add-on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PA7</td>
+<td>PRI8</td>
+<td>Switches the ROM bank in: it feeds the ROM decode on sheet 2 (UE15,
+UE6, UE5), which makes ROMDEC*</td>
+<td>Unchanged. The menu ROM keeps it high</td>
+</tr>
+<tr>
+<td>PA6</td>
+<td>PRI7</td>
+<td>Switches the video RAM in at C000h to DFFFh</td>
+<td>Unchanged. Kept high</td>
+</tr>
+<tr>
+<td>PA0</td>
+<td>PRI1</td>
+<td>Chooses the bank on the RAM board (P11 pin 61)</td>
+<td>Unchanged. The programs use bank 0</td>
+</tr>
+<tr>
+<td>PA1</td>
+<td>PRI2</td>
+<td>Expansion connector pin 62 only</td>
+<td>Also clocks the latch</td>
+</tr>
+<tr>
+<td>PA2 to PA4</td>
+<td>PRI3 to PRI5</td>
+<td>Expansion connector pins 63 to 65 only</td>
+<td>Also choose the slice</td>
+</tr>
+<tr>
+<td>PA5</td>
+<td>PRI6</td>
+<td>Expansion connector pin 66 only</td>
+<td>Not used</td>
+</tr>
+</tbody>
+</table></div>
+<p>The add-on only listens to these lines: each gets one extra TTL input
+and, for PA2 to PA4, a 10k pull-up. RESET* is the PIA’s own reset pin,
+the same reset line as the rest of the board.</p>
+<p><strong>The boot ROM socket, UD18 (sheet 5).</strong> The socket’s 13
+address lines, its data lines and its chip enable are untouched, so the
+board still reads 0000h to 1FFFh from it exactly as before. Sheet 5
+shows pins 1 and 27 tied to +5 V (they are the programming pins of a
+2764) and pin 26 at +5 V through jumper J5. On a 27512 those three pins
+are A15, A14 and A13. Left in the socket they would all be high, which
+is why a bare 27512 shows its top slice. Bent out and wired to the
+add-on, they become the slice number.</p>
+<p>No trace is cut and no jumper is moved. Taking the stacked socket out
+and putting the original 2764 back returns the machine to how it
+was.</p>
+<h2 id="how-the-code-drives-the-hardware">How the code drives the
+hardware</h2>
+<p>Three short pieces of code are the whole of the software side of the
+add-on.</p>
+<p><strong>1. After a reset.</strong> Nothing to do. The PIA’s lines are
+inputs and float high, the latch is set, and the chip shows slice 7. The
+menu and the tests never touch PA1 to PA4, so they run the same with or
+without the add-on.</p>
+<p><strong>2. Changing slice (menu option 6).</strong> Port A is first
+made an output at the levels the lines already have, so nothing moves.
+Then one write changes the slice bits:</p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Port A value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DEh</td>
+<td>ROM and video in, PA1 high, slice 7</td>
+</tr>
+<tr>
+<td>DAh</td>
+<td>The same with slice 6</td>
+</tr>
+<tr>
+<td>C2h + 4 x slice</td>
+<td>The general form</td>
+</tr>
+</tbody>
+</table></div>
+<p>The write is made by two instructions at address 0008h, <code>OUT (0),A</code>
+then <code>JP (HL)</code>. The same two instructions sit at 0008h in every custom
+slice, so when the chip changes under the processor the next instruction
+it fetches is the one it expected. Slice 6 then copies the system block
+to RAM, and from there on slices are changed from RAM.</p>
+<p>If the add-on is missing, the slice does not change and the jump
+lands at 0010h in slice 7 instead of slice 6. Slice 7 has a jump there
+to a message, “THE PROGRAMS NEED THE ADD-ON BOARD AND A 27512”.</p>
+<p><strong>3. Handing over to the original ROM (menu option 2).</strong>
+This cannot run from the ROM, because the ROM is about to be swapped.
+The menu copies about 40 bytes to the small static RAM in UD15 at 2000h
+and jumps there. That code:</p>
+<ol type="1">
+<li>writes DCh to port A, taking PA1 low;</li>
+<li>writes DEh, taking PA1 high. That rising edge clears the latch,
+and the socket now shows the original ROM;</li>
+<li>puts both PIA ports back to inputs, as after a reset;</li>
+<li>jumps to 0000h, where the original ROM starts as if the machine
+had just been switched on.</li>
+</ol>
+<p>The original ROM’s own PIA self-test then flips PA1 to PA4 several
+times. The latch ignores further clock edges, because its data input is
+tied low, and the gates hold A13 to A15 low.</p>
+<h2 id="bring-up-step-by-step">Bring-up, step by step</h2>
+<p>Each stage has one thing to check before moving on, so a fault shows
+up where it was introduced. Use the logic probe or a scope channel at 5
+V per division; none of this needs fast timing.</p>
+<p><strong>Stage 1. The chip alone, no add-on.</strong></p>
+<ul>
+<li>Program the 27512 with the full
+image and verify it (checksum 547C for V6).</li>
+<li>Fit it straight into UD18, J5
+left where it is.</li>
+<li>Switch on. Expect one pip and the
+menu.</li>
+<li>Press 1: the board test should run its 11 tests, all OK.</li>
+<li>Reset, press 3: every key should
+show in the keyboard test. Note any key whose name is
+wrong.</li>
+<li>Press 6: expect the message that
+the programs need the add-on.</li>
+</ul>
+<p>If the menu does not appear, the fault is in the chip or its
+programming, not the add-on, since the add-on is not there yet.</p>
+<p><strong>Stage 2. The add-on on the bench, not connected.</strong></p>
+<ul>
+<li>Build it on the stripboard as
+laid out above, with its ten flying leads.</li>
+<li>Power it from a bench supply at 5
+V. Expect a few milliamps.</li>
+<li>Hold the RESET* lead low, then
+let it go high: 74LS74 pin 5 should be high.</li>
+<li>With the PA2, PA3 and PA4 leads
+left open, the pull-ups should make all three gate outputs
+high.</li>
+<li>Ground each PA lead in turn: its
+own gate output, and only that one, should go low.</li>
+<li>Take the PA1 lead low and then
+high: pin 5 should go low and all three gate outputs low. Moving the PA
+leads should now do nothing.</li>
+<li>Take RESET* low and high again:
+pin 5 high again.</li>
+</ul>
+<p><strong>Stage 3. Add-on fitted, machine off.</strong></p>
+<ul>
+<li>Bend EPROM pins 1, 26 and 27 out
+and fit the chip in the stacked socket.</li>
+<li>With a meter, check continuity:
+gate outputs to those three pins, and no connection from those pins to
+the socket below.</li>
+<li>Check there is no short between
++5 V and ground on the add-on.</li>
+</ul>
+<p><strong>Stage 4. Power on.</strong></p>
+<ul>
+<li>Expect the menu, as in stage 1.
+Probe: latch pin 5 high, EPROM pins 26, 27 and 1 all
+high.</li>
+<li>Press 6. Expect the programs
+menu. Probe: pin 26 low, pins 27 and 1 still high (the table below has
+every state).</li>
+<li>Choose 0 to return to the main
+menu: all three high again.</li>
+<li>Press 2. Expect the original
+ROM’s sign-on. Probe: latch pin 5 low, all three EPROM pins
+low.</li>
+<li>Boot CP/M and run
+DIR.</li>
+<li>Press reset: the menu returns and
+the latch is set again.</li>
+</ul>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>State</th>
+<th>Latch pin 5</th>
+<th>Pin 1 (A15)</th>
+<th>Pin 27 (A14)</th>
+<th>Pin 26 (A13)</th>
+<th>Slice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Main menu or a test</td>
+<td>high</td>
+<td>high</td>
+<td>high</td>
+<td>high</td>
+<td>7</td>
+</tr>
+<tr>
+<td>Programs menu or a program running</td>
+<td>high</td>
+<td>high</td>
+<td>high</td>
+<td>low</td>
+<td>6</td>
+</tr>
+<tr>
+<td>A program being loaded (a moment only)</td>
+<td>high</td>
+<td>high</td>
+<td>low</td>
+<td>low or high</td>
+<td>4 or 5</td>
+</tr>
+<tr>
+<td>Original ROM, CP/M</td>
+<td>low</td>
+<td>low</td>
+<td>low</td>
+<td>low</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Stage 5. The parts the emulator could not prove.</strong></p>
+<ul>
+<li>Option 4 with a loopback plug on
+each serial port in turn.</li>
+<li>Option 5 with a formatted disk in
+drive A.</li>
+<li>In the editor, save a short text,
+boot CP/M with option 2 and read it back with TYPE. Use a spare disk for
+this the first time.</li>
+<li>The serial terminal at 9,600 baud
+against the PC.</li>
+</ul>
+<p><strong>If something goes wrong</strong></p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Most likely cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No menu at stage 4, but there was one at stage 1</td>
+<td>One of the three bent pins is floating or shorted: recheck stage
+3</td>
+</tr>
+<tr>
+<td>Option 6 says the add-on is missing</td>
+<td>PA2 is not reaching gate pin 1, or the gate output is not reaching
+EPROM pin 26</td>
+</tr>
+<tr>
+<td>Option 6 hangs or shows rubbish</td>
+<td>PA3 or PA4 wired to the wrong gate, so the wrong slice appears</td>
+</tr>
+<tr>
+<td>Option 2 comes back to the menu</td>
+<td>The latch did not clear: PA1 is not reaching pin 3, or pin 2 is not
+grounded</td>
+</tr>
+<tr>
+<td>Option 2 hangs</td>
+<td>The latch cleared but an address pin stayed high: a gate input from
+the latch (pins 2, 5, 10) is open</td>
+</tr>
+<tr>
+<td>The original ROM starts, then crashes during its self-test</td>
+<td>The latch is being set again: RESET* lead picking up noise, or pin 1
+(clear) wired by mistake</td>
+</tr>
+<tr>
+<td>Works, but the reset key does not bring the menu back</td>
+<td>RESET* is not reaching latch pin 4</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-is-in-the-chip">What is in the chip</h2>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Slice</th>
+<th>Chip addresses</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>0000 to 1FFF</td>
+<td>The original EXEC V1.2 ROM</td>
+</tr>
+<tr>
+<td>1 to 3</td>
+<td>2000 to 7FFF</td>
+<td>Empty</td>
+</tr>
+<tr>
+<td>4, 5</td>
+<td>8000 to BFFF</td>
+<td>Programs (13K used)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>C000 to DFFF</td>
+<td>System block: screen, keyboard, disk and file routines, programs
+menu, monitor, terminal, editor (5.6K used)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>E000 to FFFF</td>
+<td>Main menu and tests (6K used)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The programs do not run from the ROM. The system block is copied to
+RAM at 4000h, and each program to 6000h, so they need a working RAM
+board. The tests in slice 7 run from the ROM itself.</p>
+<h2 id="main-menu">Main menu</h2>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Key</th>
+<th>What it does</th>
+<th>Needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Board test: the 11 tests and scope loops of the test ROM written for the repair</td>
+<td>Nothing: no RAM, no stack</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Boot disk with the original ROM</td>
+<td>The add-on</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Keyboard test: each matrix row and the name of every key held. Shift
+and Esc together leave</td>
+<td>The small RAM in UD15</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Serial port test: four bytes out of each port at 1,200 baud and
+back</td>
+<td>A loopback plug joining transmit to receive</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Disk drive test: restore, seek to track 10, restore, read one
+sector. Nothing is written</td>
+<td>A formatted disk in drive A</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Programs</td>
+<td>The add-on and the RAM board</td>
+</tr>
+</tbody>
+</table></div>
+<p>The reset key always comes back to this menu.</p>
+<h2 id="programs">Programs</h2>
+<p>In every program, Shift and Esc together return to the programs
+menu.</p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Key</th>
+<th>Program</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Monitor</td>
+<td>D dump, E enter bytes, F fill, G call, I and O for ports. All
+numbers hex</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Serial terminal</td>
+<td>Either port, 300 to 19,200 baud. Received characters are buffered by
+interrupt, so scrolling loses nothing. Understands the Osborne’s own
+screen codes (the ADM-3A set)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Text editor</td>
+<td>Up to about 19K of text. ^S save, ^W save as, ^O open, ^N new, ^G
+delete, Shift+Left rub out, ^R and ^C page up and down</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Chess</td>
+<td>You are White. Full rules; pawns promote to queens. Levels L1 to L4;
+L3 takes about 6 seconds a move</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Checkers</td>
+<td>You are White. Jumps are compulsory. Levels L1 to L8</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Spreadsheet</td>
+<td>16 columns by 32 rows. A formula starts with =: cells, + - * /,
+brackets, SUM(A1:B9). Two decimal places, kept exactly</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Snake</td>
+<td>Arrow keys</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Life</td>
+<td>R new field, Space stop and go</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Blocks</td>
+<td>Left and Right move, Up turns, Down, Space drops</td>
+</tr>
+<tr>
+<td>A</td>
+<td>BASIC</td>
+<td>Whole numbers, variables A to Z. PRINT INPUT IF GOTO GOSUB FOR NEXT
+and so on; RND, ABS, PEEK, POKE. Esc stops a program</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Z80 assembler and disassembler</td>
+<td>L lists, A assembles a line at a time, G runs. Numbers are hex and
+start with a digit</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Files.</strong> The editor, the spreadsheet and BASIC save
+ordinary CP/M files on the disk in drive A, in the Executive’s
+double-density format. A text saved from the ROM editor can be read with
+TYPE under CP/M, and a BASIC program is saved as its listing, so the
+editor can open it. The directory is rewritten only after all the data
+is on the disk.</p>
+<p><strong>Chess check.</strong> The move generator was checked by
+counting positions three moves deep from four standard test positions.
+The counts match the published figures for the start position and for
+the positions that exercise castling and en passant. They differ on the
+two positions with promotions by exactly the under-promotions, which
+this program does not offer.</p>
+<h2 id="limits-worth-knowing">Limits worth knowing</h2>
+<ul>
+<li>The keyboard tables follow the emulator’s matrix. Shifted symbols
+on the real keyboard may differ in places.</li>
+<li>The editor cuts long lines off at 80 columns on the screen (the
+text itself is kept).</li>
+<li>The spreadsheet’s cells hold 14 characters of text.</li>
+<li>BASIC has no arrays or strings.</li>
+<li>The assembler has no labels: jumps take addresses.</li>
+<li>The disk routines use drive A only and files in user area
+0.</li>
+</ul>
+<h2 id="building">Building</h2>
+<p>The sources are in the <code>menu-rom</code> folder of the <code>osborne</code> branch of <a
+href="https://github.com/fdimer/z80-bench/tree/osborne/menu-rom">fdimer/z80-bench</a>. <code>OSB_ROM=/path/to/your/EXEC-ROM.bin python3 build.py</code> in that folder assembles everything with the Z80 Bench
+assembler and writes the 64K image. The original ROM is read from your
+own copy at build time and is not in the repository.</p>
+<p>The <a href="../../osborne-executive/">Osborne Executive emulator</a> runs the image: Load ROM accepts
+the 64K file and models the latch. No ROM image is published here, because the full image contains the original ROM.</p>
+
+<p>The board tests in option 1 are the ones that found the faults in the <a href="../repair/">repair record</a>. Worked through with Claude.</p>
+
+    <footer><a href="../">&larr; Back to Osborne Executive repair and menu ROM</a> · <a href="../../personal/">Miscellaneous projects</a> · <a href="../../">All projects</a></footer>
+  </main>
+</body>
+</html>

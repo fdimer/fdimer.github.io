@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Osborne Executive repair record</title>
+  <meta name="description" content="How a blank-screen Osborne Executive was repaired: two bad character RAMs and a 74S74 flip-flop that cut the dynamic RAM RAS pulse from 320 ns to 75 ns, with the scope captures that found it.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="../">&larr; Osborne Executive repair and menu ROM</a>
+
+    <header class="site" style="margin-top:20px">
+      <p class="prompt">RAS 320 ns</p>
+      <h1>Osborne Executive repair record</h1>
+      <p class="lead">The Executive (main board RD1137) showed a blank screen because of two independent faults: two bad character RAMs, and a 74S74 flip-flop that cut the dynamic RAM’s RAS pulse from about 320 ns to about 75 ns. With both fixed, it boots EXEC V1.2 to the sign-on screen.</p>
+    </header>
+
+    <div>
+      <a class="button secondary" href="../dram/">Dynamic RAM reference</a>
+      <a class="button secondary" href="../menu-rom/">Menu ROM and add-on</a>
+      <a class="button secondary" href="../../osborne-executive/">Osborne Executive emulator</a>
+      <a class="button secondary" href="../../osborne-executive/timing/">Timing bench</a>
+    </div>
+
+<h2 id="the-two-faults">The two faults</h2>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th></th>
+<th>Fault 1</th>
+<th>Fault 2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Part</td>
+<td>UC3 and UC6, the two character RAMs (UM6116-3 fitted)</td>
+<td>UB24, a 74S74 dual flip-flop in the memory timing chain</td>
+</tr>
+<tr>
+<td>What it did</td>
+<td>Stored and returned wrong bits, mostly bits 3 and 4</td>
+<td>Its first half let its output fall before the clock edge, so RAS
+lasted about 75 ns instead of about 320 ns</td>
+</tr>
+<tr>
+<td>Effect</td>
+<td>Wrong and stray characters on screen</td>
+<td>The RAM board could never be read or written. The boot ROM keeps its
+stack there, so its first RET jumped to garbage</td>
+</tr>
+<tr>
+<td>Did it stop the boot?</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Fix</td>
+<td>Two new SY2128-4 RAMs</td>
+<td>A new 74S74</td>
+</tr>
+<tr>
+<td>Proof</td>
+<td>Test ROM tests 1 and 2 pass; both old chips fail the XGecu RAM
+test</td>
+<td>RAS measured at about 320 ns; tests 6, 7, 8 and 11 pass; the machine
+boots</td>
+</tr>
+</tbody>
+</table></div>
+<p>The faults are unrelated in mechanism. Fault 2 alone explains the
+blank screen. Fault 1 would have shown as corrupted text once the
+machine booted.</p>
+<h2 id="starting-point">Starting point</h2>
+<p>The machine powered up to a blank screen. Measurements made before
+the test ROM existed:</p>
+<ul>
+<li>The reset circuit worked.</li>
+<li>VID ENA* was stuck high, so the video was never switched on. VID
+ENA* is output Y7 of the I/O decoder UE14, which only pulses when the
+CPU writes to port 1Ch.</li>
+<li>UE14 looked healthy, but its enable, IOCS*, never went
+low.</li>
+<li>IOCS* is made from IORQ* (Z80 pin 20), and IORQ* sat at a steady
+3.5 V. The CPU was never doing any input or output.</li>
+<li>The CPU was running: clock, M1*, RFSH* and HALT* were all normal,
+and WAIT* showed occasional low strobes.</li>
+</ul>
+<p>The boot ROM’s first I/O instruction is IN A,(01h) at address 01BFh.
+Before it gets there it uses only three things: the ROM itself (UD18),
+the scratch RAM at 2000h (UD15) and a stack at FDDCh on the RAM board.
+So a CPU that runs but never reaches its first I/O has been sent off
+course by one of those three. The WAIT* strobes fitted that: with no I/O
+happening they could only come from video RAM accesses, which the boot
+code does not make at that stage, so the CPU was executing garbage.</p>
+<p>That reasoning pointed at memory, but could not say which memory. The
+test ROM was written to answer that: it does an I/O cycle in its first
+instructions and uses no RAM until it has tested it. The same tests are now option 1 of the <a href="../menu-rom/">menu ROM</a>.</p>
+<h2 id="fault-1-the-character-rams-uc3-and-uc6">Fault 1: the character
+RAMs UC3 and UC6</h2>
+<p><strong>What the test ROM showed.</strong> Tests 1 and 2 write a
+pattern to every byte of the character RAM and read it back. They
+reported bad bits that changed from pass to pass (5B, DA, D8 for UC3;
+FF, FE, 7C for UC6). The attribute RAMs UA3 and UA4 and the scratch RAM
+UD15 passed every time.</p>
+<p><strong>What the screen showed.</strong> While tests 1 and 2 run, the
+pattern is visible. Each pair of rows should be identical, the second in
+reverse video. Some pairs differed by one character, and after the
+screen was cleared a few stray 0s and blocks appeared in places the
+program never wrote to.</p>
+<figure class="fig">
+<a href="../img/char-ram-fault.jpg"><img src="../img/char-ram-fault.jpg" width="1200" height="746" loading="lazy" alt="Test pattern on screen with faulty character RAMs"></a>
+<figcaption>The test pattern with the faulty RAMs, no RAM board fitted. Compare each normal row with the reverse-video row under it: for example VWTURCPQ over VWTURSPQ, and AJCLMNO over ABCLMNO.</figcaption>
+</figure>
+<p>Comparing each wrong character with its correct twin:</p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Correct</th>
+<th>Shown</th>
+<th>Bit that changed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>K (4Bh)</td>
+<td>C (43h)</td>
+<td>bit 3, 1 to 0</td>
+</tr>
+<tr>
+<td>I (49h)</td>
+<td>A (41h)</td>
+<td>bit 3, 1 to 0</td>
+</tr>
+<tr>
+<td>D (44h)</td>
+<td>L (4Ch)</td>
+<td>bit 3, 0 to 1</td>
+</tr>
+<tr>
+<td>F (46h)</td>
+<td>N (4Eh)</td>
+<td>bit 3, 0 to 1</td>
+</tr>
+<tr>
+<td>B (42h)</td>
+<td>R (52h)</td>
+<td>bit 4, 0 to 1</td>
+</tr>
+<tr>
+<td>W (57h)</td>
+<td>G (47h)</td>
+<td>bit 4, 1 to 0</td>
+</tr>
+<tr>
+<td>S (53h)</td>
+<td>C (43h)</td>
+<td>bit 4, 1 to 0</td>
+</tr>
+</tbody>
+</table></div>
+<p>The video circuit displays whatever the RAM holds, so a wrong
+character on screen means wrong data stored in, or returned by, the RAM
+chip. That is why a new UC9 (the latch that only CPU reads pass through)
+changed nothing.</p>
+<p><strong>What was ruled out on the way.</strong> UF15 pin 11, the
+write strobe to both RAMs, pulses only when its input VRAM WR* (pin 12)
+does, and DMA WR* (pin 13) stays high. UE18 pin 12, which drives VRAM
+WR*, has the normal 74LS shape: a fast rise to about 3 V, then a slow
+creep to 4 V.</p>
+<p><strong>The fix.</strong> UC3 and UC6 were UM6116-3 parts, not the
+SY2128-4 type fitted elsewhere on the board, so they had been replaced
+at some time. Two new -4 parts went in and tests 1 and 2 passed on every
+pass, with a clean screen. Both removed chips then failed the XGecu’s
+RAM test, so they were faulty, not just a poor match for the board’s
+timing.</p>
+<p>Bits 3 and 4 are pins 13 and 14 of a 6116. Both chips failing on the
+same two bits is unusual, and is one reason to look for a common cause
+(see the open items).</p>
+<h2 id="how-the-board-makes-ras-and-cas">How the board makes RAS and
+CAS</h2>
+<p><strong>What a 4164 needs.</strong> A 64K dynamic RAM takes its
+16-bit address in two halves on the same eight pins. The falling edge of
+RAS* latches the row half; the falling edge of CAS* latches the column
+half. The chip only drives its output if RAS* was already low when CAS*
+fell and stays low for some time afterwards. Typical limits for a 150 ns
+part: RAS* low for at least 150 ns, held low at least 100 ns after CAS*
+falls, and the row address held about 20 ns after RAS* falls. If RAS* is
+too short the chip is never selected, its output floats, and the CPU
+reads FFh.</p>
+<p><strong>Where the strobes come from.</strong> The RAM board has no
+timing of its own. The main board makes everything on sheet 2 (“DRAM
+timing”) and sends it through connector P11:</p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Signal</th>
+<th>P11 pin</th>
+<th>Made by</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RAS</td>
+<td>7</td>
+<td>UB21 pin 3 (74S08)</td>
+<td>high = row strobe; the RAM board inverts it and gates it to one
+bank</td>
+</tr>
+<tr>
+<td>RAE*</td>
+<td>19</td>
+<td>UB24 pin 8</td>
+<td>low = row address on the RAM pins</td>
+</tr>
+<tr>
+<td>CAE*</td>
+<td>17</td>
+<td>UB24 pin 9</td>
+<td>low = column address on the RAM pins</td>
+</tr>
+<tr>
+<td>CAS*</td>
+<td>13</td>
+<td>UF25 (74S74)</td>
+<td>column strobe, only on real RAM accesses</td>
+</tr>
+<tr>
+<td>RD*</td>
+<td>16</td>
+<td>Z80 pin 21</td>
+<td>the board makes write enable from RD* inverted</td>
+</tr>
+<tr>
+<td>ROMDEC*, VRAMDEC*</td>
+<td>2, 4</td>
+<td>UE5 (74LS20)</td>
+<td>low = the address belongs to the ROM or the video RAM, so the board
+stays off the bus</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The chain, step by step.</strong> Everything starts from one
+request signal, high whenever the CPU addresses the RAM board or does a
+refresh. It goes to four places: the set inputs of both halves of UB24
+(pins 10 and 4), an inverter (UB23) feeding UB24 pin 12, and UB21 pin
+2.</p>
+<ol type="1">
+<li>Idle: the request is low, which holds both flip-flops set. Pin 9
+and pin 5 are high. RAS is low because the request is low.</li>
+<li>The request rises, about 70 ns before the next rising edge of the
+4 MHz clock. RAS = request AND pin 5, so RAS goes high at once. The RAMs
+latch the row address.</li>
+<li>First clock edge: the first half of UB24 clocks in a 0. Pin 9
+(CAE*) falls and pin 8 (RAE*) rises, so the RAM board swaps the row
+address for the column address.</li>
+<li>Within 42 ns, UF25 (clocked at 24 MHz) copies pin 9, and CAS*
+falls. The RAMs latch the column address and start driving
+data.</li>
+<li>Second clock edge, 250 ns after the first: the second half of
+UB24 clocks in pin 9’s 0. Pin 5 falls, and RAS ends. By now CAS* has
+been low for over 200 ns.</li>
+<li>The request ends: both flip-flops are forced back to set and CAS*
+rises.</li>
+</ol>
+<p>A refresh cycle is the same chain cut short. The request lasts only
+about 230 ns, so only one clock edge falls inside it: pin 9 dips, pin 5
+never does, RAS lasts the whole request, and UF25 is held off so there
+is no CAS*.</p>
+<p><strong>What the faulty chip did.</strong> The first half of UB24 did
+not wait for step 3. Its output (pin 9) fell as soon as the request
+released its set input, about 60 ns before the clock edge. A flip-flop
+must hold its output until the clock edge whatever its D input is doing;
+this one behaved as if its internal latch had failed. Its reset input
+(pin 13) was checked on the scope and was a steady 5 V, so nothing
+outside was telling it to change. Everything after it then worked
+correctly on wrong information: CAS* fell early, and the second half of
+UB24 clocked in a 0 at the first clock edge, not the second, ending RAS
+after about 75 ns.</p>
+<figure class="fig">
+<a href="../img/timing-chain.png"><img src="../img/timing-chain.png" width="1344" height="1066" loading="lazy" alt="Memory timing chain, one RAM access · before and after replacing UB24 · times from the scope captures, rounded"></a>
+<figcaption>Memory timing chain, one RAM access · before and after replacing UB24 · times from the scope captures, rounded</figcaption>
+</figure>
+<p>Read each panel from the top: the request rises, pin 9 falls, CAS*
+follows it, pin 5 falls, and RAS ends when pin 5 falls. The red traces
+are the ones that were wrong.</p>
+<h2 id="fault-2-step-by-step">Fault 2, step by step</h2>
+<p>All scope captures use CH1 on P11 pin 13 (CAS*) as the trigger, on
+its rising edge, so the end of a RAM access sits at the centre line.
+CAS* only fires on real RAM-board accesses, which makes it a clean
+trigger. The test ROM was running throughout.</p>
+<p><strong>Step 1. The RAM board returns nothing.</strong> Test ROM V2
+writes 00, FF, 55, AA, 01 and 80 to three addresses and prints what
+comes back. Every read returned FF, in both banks, exactly as with no
+board fitted. All eight bits failing in both banks cannot be a bad RAM
+chip; it has to be something common to the whole board, or the signals
+reaching it.</p>
+<figure class="fig">
+<a href="../img/test-rom-all-ff.jpg"><img src="../img/test-rom-all-ff.jpg" width="1200" height="733" loading="lazy" alt="Test ROM V2 results with every RAM board read returning FF"></a>
+<figcaption>Test ROM V2 before either repair. The three rows at the bottom show what was written and what came back. This photo was taken with no RAM board; with the board fitted the rows were identical.</figcaption>
+</figure>
+<p><strong>Step 2. The address decoding is right.</strong> At P11 with
+the board fitted: ROMDEC* (CH3) is high through the whole CAS* pulse and
+VRAMDEC* (CH4) is steadily high, so the main board is not telling the
+RAM board to stand aside. CAS* (CH1) is a clean 470 ns pulse. RAS (CH2)
+is a pulse of only about 80 ns. At this stage that was wrongly accepted
+as a short strobe that the RAM board would stretch.</p>
+<figure class="fig">
+<a href="../img/scope-p11-before.jpg"><img src="../img/scope-p11-before.jpg" width="1200" height="872" loading="lazy" alt="Scope: CAS, RAS, ROMDEC and VRAMDEC at P11 before the repair"></a>
+<figcaption>Step 2, 250 ns per division. Yellow: CAS* (P11 pin 13). Cyan: RAS (pin 7), three pulses of about 80 ns; the middle one belongs to this RAM access, the outer two are refresh cycles. Magenta: ROMDEC* (pin 2). Green: VRAMDEC* (pin 4).</figcaption>
+</figure>
+<p><strong>Step 3. The other control lines are right.</strong> RAE* (pin
+19) and CAE* (pin 17) are exact opposites and swap at the start of each
+CAS* pulse. RD* (pin 16) is low for reads and high for writes.</p>
+<p><strong>Step 4. At the RAM chip, the row strobe is far too
+short.</strong> On U8: RAS* at pin 4 (CH2) is an 80 ns dip that is
+already back high as CAS* at pin 15 (CH3) goes low. DOUT at pin 14 (CH4)
+drifts around 1 V and is never driven. The RAM board simply inverts
+P11’s RAS, so the short pulse comes from the main board. This is the
+measurement that located the fault.</p>
+<figure class="fig">
+<a href="../img/scope-ram-chip-before.jpg"><img src="../img/scope-ram-chip-before.jpg" width="1100" height="790" loading="lazy" alt="Scope: RAS, CAS and data out at RAM chip U8 before the repair"></a>
+<figcaption>Step 4, 250 ns per division. Yellow: CAS* at P11. Cyan: RAS* at U8 pin 4, a narrow dip that ends as CAS* begins. Magenta: CAS* at U8 pin 15. Green: DOUT at U8 pin 14, floating.</figcaption>
+</figure>
+<p><strong>Step 5. The request and the clock are good; the flip-flop
+output is early.</strong> At UB21, the gate that makes RAS: pin 2, the
+request (CH2), stays high for the whole cycle. The clock at UB24 pin 3
+(CH4) is a clean 4 MHz. But pin 1, which is UB24 pin 5 (CH3), falls on
+the first clock edge after the request, and also dips during the refresh
+cycles on each side. In a healthy chain it falls one clock later and
+never during a refresh.</p>
+<figure class="fig">
+<a href="../img/scope-ub21-before.jpg"><img src="../img/scope-ub21-before.jpg" width="890" height="665" loading="lazy" alt="Scope: request, flip-flop output and clock at UB21 before the repair"></a>
+<figcaption>Step 5, 250 ns per division. Yellow: CAS*. Cyan: the request at UB21 pin 2. Magenta: UB21 pin 1 (UB24 pin 5), low for the whole access and during both refresh cycles. Green: the 4 MHz clock at UB24 pin 3. RAS is high only where cyan and magenta are both high: the sliver at the start of each cyan pulse.</figcaption>
+</figure>
+<p><strong>Step 6. The first half of UB24 does not wait for its
+clock.</strong> At UB24: the request at pin 10 (CH2), the output at pin
+9 (CH3) and the clock at pin 11 (CH4). Pin 9 falls together with the
+rise of the request, while the clock is still low, about 60 ns before
+the next rising edge. Pin 13 (reset) measured a steady 5 V. So the chip
+itself is faulty.</p>
+<figure class="fig">
+<a href="../img/scope-ub24-before.jpg"><img src="../img/scope-ub24-before.jpg" width="1200" height="859" loading="lazy" alt="Scope: request, pin 9 and clock at UB24 before the repair"></a>
+<figcaption>Step 6, 250 ns per division. Yellow: CAS*. Cyan: the request at UB24 pin 10. Magenta: UB24 pin 9. Green: the clock at pin 11. Follow the first two cyan rising edges straight down: magenta falls at the same moment, while green is still low.</figcaption>
+</figure>
+<p><strong>Step 7. UB24 replaced</strong> with a new 74S74.</p>
+<h2 id="after-the-repair">After the repair</h2>
+<p><strong>The chain now.</strong> The same capture as step 6, at 100 ns
+per division: pin 9 (CH2) falls just after a rising clock edge, CAS*
+(CH1) falls about 30 ns later, and pin 5 (CH3) falls on the next clock
+edge, 250 ns after pin 9. At 250 ns per division, pin 5 dips only during
+the RAM access and not during the refresh cycles.</p>
+<figure class="fig">
+<a href="../img/scope-ub24-after.jpg"><img src="../img/scope-ub24-after.jpg" width="990" height="730" loading="lazy" alt="Scope: pin 9, pin 5 and clock at UB24 after the repair"></a>
+<figcaption>After the repair, 100 ns per division. Yellow: CAS*. Cyan: UB24 pin 9, falling just after the first green rising edge. Magenta: UB24 pin 5, falling just after the second. Green: the clock at pin 3.</figcaption>
+</figure>
+<p><strong>RAS at P11 pin 7.</strong> About 320 ns wide. It rises about
+90 ns before CAS* falls and stays high for another 230 ns into the CAS*
+pulse. The refresh cycle shows a RAS pulse with no CAS*, as it
+should.</p>
+<figure class="fig">
+<a href="../img/scope-ras-after.jpg"><img src="../img/scope-ras-after.jpg" width="880" height="625" loading="lazy" alt="Scope: RAS at P11 after the repair"></a>
+<figcaption>After the repair, 250 ns per division. Yellow: CAS*. Cyan: RAS at P11 pin 7, about 320 ns for the access (left) and a shorter pulse for the refresh (right). Magenta: UB24 pin 5. Green: the clock.</figcaption>
+</figure>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th></th>
+<th>Before</th>
+<th>After</th>
+<th>A 4164 needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RAS width</td>
+<td>about 75 to 80 ns</td>
+<td>about 320 ns</td>
+<td>at least 150 ns</td>
+</tr>
+<tr>
+<td>RAS still active after CAS* falls</td>
+<td>about 30 ns</td>
+<td>about 230 ns</td>
+<td>at least 100 ns</td>
+</tr>
+<tr>
+<td>Pin 9 falls</td>
+<td>with the request, 60 ns before the clock edge</td>
+<td>just after the clock edge</td>
+<td></td>
+</tr>
+<tr>
+<td>Pin 5 falls</td>
+<td>on the first clock edge</td>
+<td>on the second clock edge</td>
+<td></td>
+</tr>
+<tr>
+<td>RAM board read-back</td>
+<td>FF FF FF FF FF FF</td>
+<td>00 FF 55 AA 01 80</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Test ROM.</strong> With the RAM board fitted, all eleven
+tests pass and the read-back rows show exactly what was written, in both
+banks and at the stack address.</p>
+<figure class="fig">
+<a href="../img/test-rom-pass.jpg"><img src="../img/test-rom-pass.jpg" width="1200" height="677" loading="lazy" alt="Test ROM V2 with every test passing"></a>
+</figure>
+<p><strong>Boot.</strong> With the EXEC V1.2 ROM back in UD18, the
+machine shows the sign-on box and “INSERT DISK IN DRIVE A AND PRESS
+RETURN.”</p>
+<figure class="fig">
+<a href="../img/exec-sign-on.jpg"><img src="../img/exec-sign-on.jpg" width="1200" height="683" loading="lazy" alt="EXEC V1.2 sign-on screen"></a>
+</figure>
+<h2 id="matched-captures-new-chip-against-old">Matched captures: new
+chip against old</h2>
+<p>Taken on 22 December 2026, after the repair, to have a clean pair for
+each point in the chain. The old UB24 went back into its socket for the
+right-hand shots. Same probes, same settings for both: RAM board out,
+100 ns per division, trigger on CAS* falling (CH1, P11 pin 13). The
+clock period is 250 ns, so one clock cycle is two and a half divisions.
+Times were measured from the saved images, about 4 ns per pixel.</p>
+<p><strong>Capture A. Does pin 9 wait for the clock?</strong></p>
+<figure class="fig">
+<a href="../img/capture-a.jpg"><img src="../img/capture-a.jpg" width="1200" height="517" loading="lazy" alt="Capture A: request, pin 9 and clock at UB24, new chip and old chip"></a>
+</figure>
+<p>The request (CH2) rises about 60 ns before a rising clock edge in
+both shots. With the new chip, pin 9 (CH3) stays high through that gap
+and falls on the clock edge, as a clocked flip-flop should. With the old
+chip, pin 9 falls about 4 ns after the request rises, 60 ns before the
+clock edge. The chip is behaving as if the request were wired straight
+to its output: releasing the set input lets the output drop without a
+clock.</p>
+<p><strong>Capture B. The gap between the two stages</strong></p>
+<figure class="fig">
+<a href="../img/capture-b.jpg"><img src="../img/capture-b.jpg" width="1200" height="517" loading="lazy" alt="Capture B: pin 9, pin 5 and clock at UB24, new chip and old chip"></a>
+</figure>
+<p>The second flip-flop copies pin 9 to pin 5 on each rising clock edge.
+With the new chip, pin 9 (CH2) falls on one edge and pin 5 (CH3) follows
+on the next, 250 ns later. With the old chip, pin 9 is already low when
+the first edge arrives, so pin 5 falls on that same edge, only 56 ns
+after pin 9. The second stage is working correctly in both shots; it is
+being fed too early.</p>
+<p><strong>Capture C. What that does to RAS</strong></p>
+<figure class="fig">
+<a href="../img/capture-c.jpg"><img src="../img/capture-c.jpg" width="1200" height="517" loading="lazy" alt="Capture C: RAS at P11 pin 7, pin 5 and clock, new chip and old chip"></a>
+</figure>
+<p>RAS (CH2) is high only while the request is high and pin 5 is still
+high. With the new chip that window is 320 ns. With the old chip pin 5
+falls a whole clock cycle early and RAS shrinks to a 68 ns spike that
+ends within 10 ns of CAS* falling.</p>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Measurement</th>
+<th>New chip</th>
+<th>Old chip</th>
+<th>Simulation, healthy</th>
+<th>Simulation, fault</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Request rises before the clock edge</td>
+<td>66 ns</td>
+<td>60 ns</td>
+<td>70 ns</td>
+<td>70 ns</td>
+</tr>
+<tr>
+<td>Pin 9 falls</td>
+<td>on the clock edge</td>
+<td>4 ns after the request</td>
+<td>on the clock edge</td>
+<td>with the request</td>
+</tr>
+<tr>
+<td>Pin 5 falls after pin 9</td>
+<td>250 ns</td>
+<td>56 ns</td>
+<td>250 ns</td>
+<td>same clock edge</td>
+</tr>
+<tr>
+<td>Pin 5 low time</td>
+<td>180 ns</td>
+<td>432 ns</td>
+<td>188 ns</td>
+<td></td>
+</tr>
+<tr>
+<td>RAS width</td>
+<td>320 ns</td>
+<td>68 ns</td>
+<td>319 ns</td>
+<td>68 ns</td>
+</tr>
+<tr>
+<td>RAS stays on after CAS* falls</td>
+<td>216 ns</td>
+<td>under 10 ns</td>
+<td>218 ns</td>
+<td></td>
+</tr>
+<tr>
+<td>CAS* low time</td>
+<td>400 ns</td>
+<td>448 ns</td>
+<td>406 ns</td>
+<td>489 ns</td>
+</tr>
+</tbody>
+</table></div>
+<p>A 4164 needs RAS for at least 150 ns, and needs it held for 75 to 100
+ns after CAS* falls. The old chip gave it 68 ns and under 10 ns, so the
+RAM chips never completed a cycle and every read came back as FF. These
+captures replace the estimates from the photographed screens earlier in
+this record: the faulty RAS is 68 ns here against about 80 ns read from
+the photos, and the timing simulation’s fault model gives 68 ns as
+well.</p>
+<p>One of the six saved files, the second old-chip shot of capture B,
+was taken untriggered and shows only the clock, so the first shot is
+used.</p>
+<h2 id="what-misled-us">What misled us</h2>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Wrong turn</th>
+<th>Why it happened</th>
+<th>What exposed it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>“The RAM board is dead” after the first test run</td>
+<td>The board was not fitted for that run, and nobody had said so</td>
+<td>Asking what was plugged in</td>
+</tr>
+<tr>
+<td>UC9 blamed for the character RAM errors</td>
+<td>Read errors were assumed to be on the read path</td>
+<td>A new UC9 changed nothing; the screen showed the wrong data was
+stored</td>
+</tr>
+<tr>
+<td>A stray write once per frame</td>
+<td>The probe was on UF15 pin 10, a different gate, not pin 11</td>
+<td>Re-counting the pins</td>
+</tr>
+<tr>
+<td>A bad joint on data lines 3 and 4</td>
+<td>Bits 3 and 4 dominated the errors</td>
+<td>New RAMs fixed it with no rework</td>
+</tr>
+<tr>
+<td>RD* “stuck low” at P11</td>
+<td>The probe was on pin 18, a spare, not pin 16</td>
+<td>Re-counting the pins</td>
+</tr>
+<tr>
+<td>The 80 ns RAS “is a short strobe by design”</td>
+<td>The schematic was read too quickly; nobody asked what the RAM chip
+needs</td>
+<td>Measuring RAS* at the chip itself, against the 4164’s limits</td>
+</tr>
+<tr>
+<td>“The second half of UB24 is faulty”</td>
+<td>One capture was taken on the wrong pins and seemed to clear the
+first half</td>
+<td>A capture with the clock and the request on the same screen as pin
+9</td>
+</tr>
+</tbody>
+</table></div>
+<p>What to take from it:</p>
+<ul>
+<li>Judge a signal at the chip that uses it, against that chip’s
+datasheet limits. The short RAS was on screen for five hours before it
+was measured that way.</li>
+<li>Count pins twice, and say which pin when sending a capture. Three
+of the seven wrong turns were a probe one or two pins away.</li>
+<li>Put the cause and the effect on the same screen with the clock.
+Comparing two photos taken at different angles cannot resolve 50
+ns.</li>
+<li>When every bit fails, look for what the bits share (a strobe, a
+select, a supply), not at the memory chips.</li>
+<li>A test program that uses nothing it has not yet tested turns
+“blank screen” into a list of named parts.</li>
+</ul>
+<h2 id="parts-replaced-and-open-items">Parts replaced and open
+items</h2>
+<div class="tablewrap"><table class="ref">
+<thead>
+<tr>
+<th>Position</th>
+<th>Was</th>
+<th>Now</th>
+<th>Needed?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UC3, UC6</td>
+<td>UM6116-3</td>
+<td>SY2128-4</td>
+<td>Yes: both failed the XGecu test</td>
+</tr>
+<tr>
+<td>UB24</td>
+<td>74S74</td>
+<td>74S74</td>
+<td>Yes: the cause of the blank screen</td>
+</tr>
+<tr>
+<td>UC9</td>
+<td>74LS374</td>
+<td>74LS374</td>
+<td>No: fitted during diagnosis, harmless</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>An earlier repair: UE22.</strong> UE22, also a 74S74, was
+replaced well before the December 2026 work. From the owner’s notes it
+was shorting the clock line at its pin 3; the dot clock came back once
+it was replaced, and the removed chip failed the XGecu test. So two of
+this board’s 74S74s have failed, in different ways: UE22 loaded its
+clock input, and UB24 lost the ability to hold its output until the
+clock edge. The remaining 74S74s (UF25 is one, in the same memory timing
+chain) are the first parts to suspect if a timing fault appears
+again.</p>
+<p><strong>The old UB24 on the XGecu logic test.</strong> Tested as a
+7474 on 22 December 2026, the removed chip fails.</p>
+<figure class="fig">
+<a href="../img/xgecu-ub24.png"><img src="../img/xgecu-ub24.png" width="944" height="652" loading="lazy" alt="XGecu logic test of the old UB24 as a 7474: line 0002 fails"></a>
+</figure>
+<p>The four test lines clear both flip-flops, set both, clock in a 0,
+then clock in a 1. Clear and both clocked lines pass on both halves.
+Only line 0002 fails, the one that holds the two set inputs (pins 4 and
+10) low, and the pin marked is pin 8, which should read low and does
+not. Pin 8 is the inverted output of the pins 8 to 13 flip-flop, the
+same half whose pin 9 fell early on the scope. So the bench tester and
+the scope agree: the set circuit inside that half is damaged, and the
+other half (pins 1 to 6) is sound. The tester only checks steady levels,
+so it cannot show the timing error, but it confirms the chip is faulty
+and not merely slow.</p>
+<p>Open items:</p>
+<ul>
+<li>The other RAM board stops the
+machine completely (no start pips, black screen). It must not go back on
+the repaired main board until it has been checked on the bench. The half
+of UB24 that failed drives P11 pins 17 and 19 directly, so a fault on
+those lines of that board could be what damaged it.</li>
+<li>Keyboard, disk drives and a CP/M
+Plus boot disk are untested.</li>
+<li>The top three lines of the test
+ROM screen looked dimmer than the rest in one photo; check whether that
+is the screen or the camera.</li>
+<li>Emulator: this board runs at 50
+Hz, and carries 74S163 at UC25, 74S374 at UA6 and 74LS04 at
+UE7.</li>
+</ul>
+
+<h2 id="see-also">See also</h2>
+<p>The <a href="../dram/">dynamic RAM reference</a> explains what RAS and CAS do and what a 4164 needs from them. The <a href="../../osborne-executive/timing/">timing bench</a> simulates this part of the board chip by chip and can switch the UB24 fault on and off. Worked through with Claude.</p>
+
+    <footer><a href="../">&larr; Back to Osborne Executive repair and menu ROM</a> · <a href="../../personal/">Miscellaneous projects</a> · <a href="../../">All projects</a></footer>
+  </main>
+</body>
+</html>
